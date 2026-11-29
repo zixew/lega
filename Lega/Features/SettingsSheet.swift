@@ -48,6 +48,7 @@ struct SettingsSheet: View {
                         }
 
                         if wallpaperMode == .custom {
+                            let hasCustomWallpaper = wallpaper.customImage != nil
                             // Thumbnail preview
                             if let img = wallpaper.customImage {
                                 Image(uiImage: img)
@@ -64,7 +65,7 @@ struct SettingsSheet: View {
                             // Picker button
                             PhotosPicker(selection: $pickerItem, matching: .images) {
                                 Label(
-                                    wallpaper.customImage == nil ? "Pilih Gambar" : "Ganti Gambar",
+                                    hasCustomWallpaper ? "Ganti Gambar" : "Pilih Gambar",
                                     systemImage: "photo.badge.plus"
                                 )
                                 .foregroundStyle(Lega.accent)
@@ -142,6 +143,22 @@ struct SettingsSheet: View {
                         .listRowBackground(Lega.surface)
                     }
 
+                    // MARK: Kompresi
+                    Section("Kompresi") {
+                        NavigationLink {
+                            CompressSettingsDetailSheet()
+                        } label: {
+                            HStack {
+                                Label("Pengaturan Kompresi", systemImage: "arrow.down.doc.fill")
+                                    .foregroundStyle(Lega.fg)
+                                Spacer()
+                                Text(CompressSettingsStore.shared.activePreset.label)
+                                    .foregroundStyle(Lega.fgMuted)
+                            }
+                        }
+                        .listRowBackground(Lega.surface)
+                    }
+
                     // MARK: Scan history
                     Section("Riwayat & Tren") {
                         if history.records.isEmpty {
@@ -191,7 +208,7 @@ struct SettingsSheet: View {
                         HStack {
                             Text("Versi")
                             Spacer()
-                            Text("1.2.0")
+                            Text("1.3.0")
                                 .foregroundStyle(Lega.fgMuted)
                         }
                         .listRowBackground(Lega.surface)

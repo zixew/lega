@@ -31,13 +31,14 @@ struct LiveRow: Identifiable {
 enum MediaService {
     static let minimumVideoBytes: Int64 = 20 * 1024 * 1024
 
-    static func videos() -> [VideoRow] {
+    static func videos(minBytes: Int = 20 * 1024 * 1024) -> [VideoRow] {
+        let threshold = Int64(minBytes)
         let options = PHFetchOptions()
         options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.video.rawValue)
         var rows: [VideoRow] = []
         PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
             let bytes = PhotoScanner.fileSize(asset)
-            if bytes >= minimumVideoBytes {
+            if bytes >= threshold {
                 rows.append(VideoRow(id: asset.localIdentifier, bytes: bytes, duration: asset.duration))
             }
         }
@@ -65,7 +66,7 @@ enum MediaService {
 
     /// Compresses one video. The original is only removed together with saving the result, in one
     /// Photos change, so declining the iOS prompt leaves the library exactly as it was.
-    static func compress(id: String) async throws -> DeleteOutcome {
+    static func compress(id: String, qualityPreset: String = AVAssetExportPresetMediumQuality) async throws -> DeleteOutcome {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
             return .deleted(count: 0, bytes: 0)
         }
@@ -76,7 +77,7 @@ enum MediaService {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("lega-\(UUID().uuidString).mov")
         defer { try? FileManager.default.removeItem(at: output) }
 
-        guard let session = AVAssetExportSession(asset: avAsset, presetName: AVAssetExportPreset1280x720) else {
+        guard let session = AVAssetExportSession(asset: avAsset, presetName: qualityPreset) else {
             throw MediaError.exportFailed
         }
         session.outputURL = output
@@ -179,21 +180,28 @@ struct PhotoCompressRow: Identifiable {
 extension MediaService {
     static let minimumPhotoBytes: Int64 = 4 * 1024 * 1024 // 4 MB and larger
 
-    static func largePhotos() -> [PhotoCompressRow] {
+    static func largePhotos(minBytes: Int = 4 * 1024 * 1024) -> [PhotoCompressRow] {
+        let threshold = Int64(minBytes)
         let options = PHFetchOptions()
         options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
         var rows: [PhotoCompressRow] = []
         PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
             let bytes = PhotoScanner.fileSize(asset)
-            if bytes >= minimumPhotoBytes && !asset.mediaSubtypes.contains(.photoScreenshot) {
+            if bytes >= threshold && !asset.mediaSubtypes.contains(.photoScreenshot) {
                 rows.append(PhotoCompressRow(id: asset.localIdentifier, bytes: bytes, date: asset.creationDate))
             }
         }
         return rows.sorted { $0.bytes > $1.bytes }
     }
 
-    /// Compresses a photo to balanced high-quality JPEG (0.75), saves it to photo library, then optionally deletes original.
-    static func compressPhoto(id: String, deleteOriginal: Bool = true) async throws -> (original: Int64, compressed: Int64) {
+    /// Compresses a photo at the given quality and optional max dimension, saves to library, optionally deletes original.
+    static func compressPhoto(
+        id: String,
+        quality: Double = 0.75,
+        maxDimension: Int = 0,
+        keepCopy: Bool = false,
+        deleteOriginal: Bool = true
+    ) async throws -> (original: Int64, compressed: Int64) {
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
         guard let asset = assets.firstObject else { throw MediaError.noPermission }
         let originalBytes = PhotoScanner.fileSize(asset)
@@ -214,7 +222,20 @@ extension MediaService {
             }
         }
 
-        guard let image, let compressedData = image.jpegData(compressionQuality: 0.75) else {
+        // Downscale if maxDimension is set
+        guard let baseImage = image else { throw MediaError.exportFailed }
+        var finalImage = baseImage
+        if maxDimension > 0 {
+            let longest = max(baseImage.size.width, baseImage.size.height)
+            if longest > CGFloat(maxDimension) {
+                let scale = CGFloat(maxDimension) / longest
+                let newSize = CGSize(width: baseImage.size.width * scale, height: baseImage.size.height * scale)
+                let renderer = UIGraphicsImageRenderer(size: newSize)
+                finalImage = renderer.image { _ in baseImage.draw(in: CGRect(origin: .zero, size: newSize)) }
+            }
+        }
+
+        guard let compressedData = finalImage.jpegData(compressionQuality: quality) else {
             throw MediaError.exportFailed
         }
 

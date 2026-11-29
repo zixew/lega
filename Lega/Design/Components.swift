@@ -320,3 +320,145 @@ enum ThumbLoader {
         }
     }
 }
+
+// MARK: - CompressRing
+
+/// Per-file animated progress ring for compression tasks.
+struct CompressRing: View {
+    let progress: Double
+    let size: CGFloat
+    var done: Bool = false
+    var failed: Bool = false
+
+    init(progress: Double, size: CGFloat = 52, done: Bool = false, failed: Bool = false) {
+        self.progress = progress
+        self.size = size
+        self.done = done
+        self.failed = failed
+    }
+
+    private var arcColor: Color {
+        if failed { return Lega.danger }
+        if done { return Lega.success }
+        return Lega.accent
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Lega.line, lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: max(0.02, progress))
+                .stroke(arcColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(LegaAnimation.spring, value: progress)
+            Group {
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Lega.success)
+                        .transition(.scale.combined(with: .opacity))
+                } else if failed {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Lega.danger)
+                        .transition(.scale.combined(with: .opacity))
+                } else if progress > 0 {
+                    Text("\(Int(progress * 100))%")
+                        .font(.system(size: size * 0.22, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Lega.fg)
+                        .transition(.opacity)
+                }
+            }
+            .animation(LegaAnimation.spring, value: done)
+            .animation(LegaAnimation.spring, value: failed)
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(done ? "Selesai" : failed ? "Gagal" : "Kompresi \(Int(progress * 100))%")
+    }
+}
+
+// MARK: - BeforeAfterBadge
+
+/// Animated badge showing before/after file size + savings percentage.
+struct BeforeAfterBadge: View {
+    let original: Int64
+    let compressed: Int64
+
+    private var savedBytes: Int64 { max(original - compressed, 0) }
+    private var savedPercent: Int {
+        guard original > 0 else { return 0 }
+        return Int((Double(savedBytes) / Double(original)) * 100)
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(Format.bytes(original))
+                .font(Lega.label())
+                .foregroundStyle(Lega.fgMuted)
+                .strikethrough(color: Lega.fgMuted)
+            Image(systemName: "arrow.right")
+                .font(.caption2)
+                .foregroundStyle(Lega.accent)
+                .accessibilityHidden(true)
+            Text(Format.bytes(compressed))
+                .font(Lega.label().weight(.semibold))
+                .foregroundStyle(Lega.fg)
+            Text("-\(savedPercent)%")
+                .font(Lega.label().weight(.bold))
+                .foregroundStyle(Lega.success)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(Lega.success.opacity(0.15), in: Capsule())
+        }
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .accessibilityLabel("Disimpan \(Format.bytes(savedBytes)), berkurang \(savedPercent)%")
+    }
+}
+
+// MARK: - CompressPresetCard
+
+/// Quick-select preset card for the Compression Hub settings bar.
+struct CompressPresetCard: View {
+    let preset: CompressQualityPreset
+    let isSelected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: { LegaHaptic.impact(.light); onTap() }) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(preset.label)
+                        .font(Lega.body(.subheadline).weight(.semibold))
+                        .foregroundStyle(isSelected ? Lega.onAccent : Lega.fg)
+                    Spacer(minLength: 2)
+                    if preset.isRecommended {
+                        Text("Terbaik")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(isSelected ? Lega.onAccent : Lega.accent)
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(
+                                (isSelected ? Lega.onAccent : Lega.accent).opacity(0.18),
+                                in: Capsule()
+                            )
+                    }
+                }
+                Text(preset.description)
+                    .font(Lega.label())
+                    .foregroundStyle(isSelected ? Lega.onAccent.opacity(0.8) : Lega.fgMuted)
+                    .lineLimit(1)
+            }
+            .padding(10)
+            .background(
+                isSelected ? Lega.accent : Lega.surface,
+                in: RoundedRectangle(cornerRadius: Lega.radiusSmall)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                    .stroke(isSelected ? Lega.accent : Lega.line, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .animation(LegaAnimation.spring, value: isSelected)
+    }
+}
