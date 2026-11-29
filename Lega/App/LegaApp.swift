@@ -10,6 +10,13 @@ struct LegaApp: App {
         LegaTheme(rawValue: selectedTheme)?.colorScheme
     }
 
+    init() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithTransparentBackground()
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+
     var body: some Scene {
         WindowGroup {
             RootTabView()

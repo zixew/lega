@@ -6,31 +6,25 @@ struct LegaScreen<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Lega.bg.ignoresSafeArea()
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                ZStack {
+                    Lega.bg.ignoresSafeArea()
 
-                if wallpaper.isCustomMode, let image = wallpaper.customImage {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-                        .blur(radius: CGFloat(wallpaper.blurRadius))
-                        .ignoresSafeArea()
+                    if wallpaper.isCustomMode, let image = wallpaper.customImage {
+                        Image(uiImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .ignoresSafeArea()
 
-                    // Scrim overlay for readability
-                    Lega.bg.opacity(wallpaper.scrimOpacity)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .ignoresSafeArea()
+                        // Scrim overlay for readability
+                        Lega.bg.opacity(max(0.45, wallpaper.scrimOpacity))
+                            .ignoresSafeArea()
+                    }
                 }
-
-                content
-                    .frame(width: geo.size.width, height: geo.size.height)
+                .ignoresSafeArea()
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipped()
-        }
     }
 }
 

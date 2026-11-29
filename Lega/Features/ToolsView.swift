@@ -22,6 +22,7 @@ struct ToolsView: View {
                 }
             }
             .navigationTitle("Tools")
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 

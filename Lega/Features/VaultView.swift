@@ -151,6 +151,7 @@ struct VaultView: View {
                 }
             }
             .navigationTitle("Vault")
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 if store.isUnlocked {
                     ToolbarItem(placement: .topBarLeading) {

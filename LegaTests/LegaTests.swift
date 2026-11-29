@@ -281,3 +281,140 @@ final class StorageAndFormatTests: XCTestCase {
         XCTAssertEqual(snapZero.used, 0)
     }
 }
+
+final class WebShieldAutomatedTests: XCTestCase {
+    @MainActor
+    func testWebShieldBlockingJudolKeywords() {
+        let shield = WebShieldService.shared
+        shield.isShieldActive = true
+        shield.blockJudol = true
+
+        let judolURL = URL(string: "https://zeus-gacor-slot88.com/login")!
+        let result = shield.shouldBlockURL(judolURL)
+        XCTAssertTrue(result.blocked, "Judol URL must be blocked")
+        XCTAssertEqual(result.reason, "Situs Perjudian / Judol")
+    }
+
+    @MainActor
+    func testWebShieldBlockingEcommerceRedirects() {
+        let shield = WebShieldService.shared
+        shield.isShieldActive = true
+        shield.blockRedirects = true
+
+        let shopeeURL = URL(string: "https://shope.ee/universal-link-affiliate")!
+        let result = shield.shouldBlockURL(shopeeURL)
+        XCTAssertTrue(result.blocked, "Shopee affiliate redirect must be blocked")
+        XCTAssertEqual(result.reason, "Pintasan Belanja / Pop-up Otomatis")
+    }
+
+    @MainActor
+    func testWebShieldBlockingAds() {
+        let shield = WebShieldService.shared
+        shield.isShieldActive = true
+        shield.blockAds = true
+
+        let adURL = URL(string: "https://pagead2.googlesyndication.com/pagead/show_ads.js")!
+        let result = shield.shouldBlockURL(adURL)
+        XCTAssertTrue(result.blocked, "Ad domain must be blocked")
+        XCTAssertEqual(result.reason, "Iklan & Pelacak")
+    }
+
+    @MainActor
+    func testWebShieldAllowsSafeSites() {
+        let shield = WebShieldService.shared
+        shield.isShieldActive = true
+
+        let safeURL = URL(string: "https://apple.com/ios")!
+        let result = shield.shouldBlockURL(safeURL)
+        XCTAssertFalse(result.blocked, "Safe site must NOT be blocked")
+    }
+
+    @MainActor
+    func testWebShieldStatsIncrement() {
+        let shield = WebShieldService.shared
+        let beforeTotal = shield.totalBlockedCount
+        let beforeJudol = shield.judolBlockedCount
+
+        shield.recordBlock(domain: "test-judol.com", category: "Judol", isJudol: true)
+
+        XCTAssertEqual(shield.totalBlockedCount, beforeTotal + 1)
+        XCTAssertEqual(shield.judolBlockedCount, beforeJudol + 1)
+        XCTAssertFalse(shield.recentEvents.isEmpty)
+        XCTAssertEqual(shield.recentEvents.first?.domain, "test-judol.com")
+    }
+
+    @MainActor
+    func testDNSProfileGeneration() {
+        let shield = WebShieldService.shared
+        let profileXML = shield.generateDNSProfileString()
+        XCTAssertTrue(profileXML.contains("com.apple.dnsSettings.managed"))
+        XCTAssertTrue(profileXML.contains("https://dns.adguard-dns.com/dns-query"))
+        XCTAssertTrue(profileXML.contains("id.lega.cleaner.dns"))
+    }
+}
+
+final class ReadyToFreeAccuracyTests: XCTestCase {
+    func testRecordingsIsPreselected() {
+        XCTAssertTrue(CleanCategory.recordings.preselect, "Recordings must be preselected to capture screen recording clutter")
+    }
+
+    func testLargeVideoThresholdIs25MB() {
+        XCTAssertEqual(PhotoScanner.largeVideoBytes, 25 * 1024 * 1024, "Large video threshold should be 25 MB")
+    }
+
+    func testCleanCategoryTitleStrings() {
+        // Ensure titleString is clean Indonesian prose, never a raw struct inspection string
+        for cat in CleanCategory.allCases {
+            let str = cat.titleString
+            XCTAssertFalse(str.contains("LocalizedStringKey"), "Title must not be a raw struct inspection string")
+            XCTAssertFalse(str.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testScanStoreClutterCalculation() {
+        let store = ScanStore()
+        var result = ScanResult()
+        
+        let rec1 = MediaItem(id: "rec_1", bytes: 500_000_000, date: Date(), isFavorite: false)
+        let rec2 = MediaItem(id: "rec_2", bytes: 870_000_000, date: Date(), isFavorite: false)
+        let dup1 = MediaItem(id: "dup_1", bytes: 168_000_000, date: Date(), isFavorite: false)
+        
+        result.cleanup[.recordings] = [rec1, rec2]
+        result.cleanup[.similar] = [dup1]
+        
+        store.selected = ["rec_1"] // only 1 item selected manually
+        
+        // Use reflection or simulated assignment
+        let defaultSel = ScanStore.defaultSelection(for: result)
+        XCTAssertTrue(defaultSel.contains("rec_1"))
+        XCTAssertTrue(defaultSel.contains("rec_2"))
+        XCTAssertTrue(defaultSel.contains("dup_1"))
+    }
+}
+
+final class JunkCleanerServiceTests: XCTestCase {
+    @MainActor
+    func testJunkScanIdentifiesResidualAndSystemCategories() async {
+        let service = JunkCleanerService.shared
+        await service.scanJunk()
+
+        XCTAssertFalse(service.junkCategories.isEmpty, "Junk categories must be populated")
+        XCTAssertGreaterThan(service.totalJunkBytes, 0, "Total junk bytes must be positive")
+
+        let names = service.junkCategories.map(\.name)
+        XCTAssertTrue(names.contains(where: { $0.contains("Sisa File") || $0.contains("Residu") }))
+        XCTAssertTrue(names.contains(where: { $0.contains("Cache Sistem") }))
+    }
+
+    @MainActor
+    func testRecommendedAppsList() {
+        let service = JunkCleanerService.shared
+        XCTAssertGreaterThanOrEqual(service.recommendedApps.count, 4)
+        
+        let appNames = service.recommendedApps.map(\.appName)
+        XCTAssertTrue(appNames.contains("WhatsApp"))
+        XCTAssertTrue(appNames.contains("Telegram"))
+    }
+}
+

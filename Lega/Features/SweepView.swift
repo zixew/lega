@@ -42,6 +42,7 @@ struct SweepView: View {
                 }
             }
             .navigationTitle("Sweep")
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 

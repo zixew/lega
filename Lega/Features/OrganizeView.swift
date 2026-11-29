@@ -47,6 +47,7 @@ struct OrganizeView: View {
                 }
             }
             .navigationTitle("Organize")
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 

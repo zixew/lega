@@ -39,13 +39,13 @@ struct SpaceRing: View {
             // Ambient glow halo behind ring
             Circle()
                 .fill(Lega.glowGradient)
-                .frame(width: 280, height: 280)
+                .frame(width: 220, height: 220)
                 .scaleEffect(isScanning ? 1.05 : 1.0)
                 .animation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true), value: isScanning)
 
             // Track
             Circle()
-                .stroke(Lega.line, lineWidth: 24)
+                .stroke(Lega.line, lineWidth: 18)
 
             if let progress = scanProgress {
                 // Scanning mode: arc fills with real scan progress
@@ -53,7 +53,7 @@ struct SpaceRing: View {
                     .trim(from: 0, to: max(0.02, progress))
                     .stroke(
                         AnyShapeStyle(Lega.accentGradient),
-                        style: StrokeStyle(lineWidth: 24, lineCap: .round)
+                        style: StrokeStyle(lineWidth: 18, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
                     .animation(LegaAnimation.spring, value: progress)
@@ -67,7 +67,7 @@ struct SpaceRing: View {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        style: StrokeStyle(lineWidth: 24, lineCap: .round)
+                        style: StrokeStyle(lineWidth: 18, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
 
@@ -76,7 +76,7 @@ struct SpaceRing: View {
                         .trim(from: max(usedFraction - reclaimFraction, 0), to: usedFraction)
                         .stroke(
                             AnyShapeStyle(Lega.accentGradient),
-                            style: StrokeStyle(lineWidth: 24, lineCap: .round)
+                            style: StrokeStyle(lineWidth: 18, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
                         .shadow(color: Lega.accent.opacity(0.4), radius: 6)
@@ -96,9 +96,9 @@ struct SpaceRing: View {
                     .multilineTextAlignment(.center)
             }
             .foregroundStyle(Lega.fg)
-            .padding(40)
+            .padding(24)
         }
-        .frame(width: 250, height: 250)
+        .frame(width: 210, height: 210)
         .onAppear {
             guard scanProgress == nil else { return }
             if LegaAnimation.isReducedMotion {
@@ -128,19 +128,20 @@ struct HomeView: View {
         NavigationStack {
             LegaScreen {
                 ScrollView {
-                    VStack(spacing: 24) {
+                    VStack(spacing: 20) {
                         header
                         
                         ring
+                            .padding(.vertical, 4)
 
                         // Stat row (3 metrics)
                         statRow
 
+                        controls
+                            .padding(.vertical, 2)
+
                         // Quick tool shortcuts
                         quickActionsRow
-
-                        controls
-                            .padding(.vertical, 4)
 
                         if let insight = topRecommendation {
                             InsightCard(
@@ -174,23 +175,25 @@ struct HomeView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsSheet()
             }
-            .sheet(isPresented: $showJunkCleaner) {
+            .fullScreenCover(isPresented: $showJunkCleaner) {
                 NavigationStack {
                     JunkCleanerView()
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Selesai") { showJunkCleaner = false }
+                                    .font(Lega.body(.headline))
                                     .foregroundStyle(Lega.accent)
                             }
                         }
                 }
             }
-            .sheet(isPresented: $showWebShield) {
+            .fullScreenCover(isPresented: $showWebShield) {
                 NavigationStack {
                     WebShieldView()
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Selesai") { showWebShield = false }
+                                    .font(Lega.body(.headline))
                                     .foregroundStyle(Lega.accent)
                             }
                         }
