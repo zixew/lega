@@ -1,0 +1,181 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Home" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Beranda" } }
+      }
+    },
+    "Sweep" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sapu" } }
+      }
+    },
+    "Organize" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tata" } }
+      }
+    },
+    "Tools" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Alat" } }
+      }
+    },
+    "Vault" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Brankas" } }
+      }
+    },
+    "Scan photo library" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pindai perpustakaan foto" } }
+      }
+    },
+    "Review and clean" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tinjau dan bersihkan" } }
+      }
+    },
+    "Scan again" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pindai ulang" } }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Batal" } }
+      }
+    },
+    "Nothing to sweep" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada yang perlu disapu" } }
+      }
+    },
+    "No blurry photos, screenshots or duplicates found." : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada foto buram, tangkapan layar, atau duplikat ditemukan." } }
+      }
+    },
+    "Scan first" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pindai dulu" } }
+      }
+    },
+    "Lega looks for blurry shots, screenshots, duplicates and big videos." : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Lega mencari foto buram, tangkapan layar, duplikat, dan video besar." } }
+      }
+    },
+    "Blurry photos" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Foto buram" } }
+      }
+    },
+    "Screenshots" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tangkapan layar" } }
+      }
+    },
+    "Screen recordings" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Rekaman layar" } }
+      }
+    },
+    "Duplicates and similar" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Duplikat dan mirip" } }
+      }
+    },
+    "Large videos" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Video besar" } }
+      }
+    },
+    "Photos access is off" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Akses foto dimatikan" } }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka Pengaturan" } }
+      }
+    },
+    "Contacts access is off" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Akses kontak dimatikan" } }
+      }
+    },
+    "Contacts are tidy" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kontak sudah rapi" } }
+      }
+    },
+    "Device health" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kondisi perangkat" } }
+      }
+    },
+    "Network" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jaringan" } }
+      }
+    },
+    "Vault is locked" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Brankas terkunci" } }
+      }
+    },
+    "Vault is empty" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Brankas kosong" } }
+      }
+    },
+    "Unlock with Face ID / Passcode" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka dengan Face ID / Kode sandi" } }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hapus" } }
+      }
+    },
+    "Nothing changed." : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada yang berubah." } }
+      }
+    },
+    "Run speed test" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jalankan uji kecepatan" } }
+      }
+    },
+    "Normal" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Normal" } }
+      }
+    },
+    "Not available" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak tersedia" } }
+      }
+    },
+    "Sensitive" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sensitif" } }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Simpan" } }
+      }
+    },
+    "Nothing here" : {
+      "localizations" : {
+        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada di sini" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
