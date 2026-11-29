@@ -158,8 +158,9 @@ final class ContactMatcherTests: XCTestCase {
     }
 
     func testNormalizedPhone() {
-        XCTAssertEqual(ContactMatcher.normalizedPhone("+62 812-999-0000"), "812999000")
-        XCTAssertEqual(ContactMatcher.normalizedPhone("0812 999 0000"), "812999000")
+        // last 9 digits: 628129990000 → 129990000; 08129990000 → 129990000 (same key → match)
+        XCTAssertEqual(ContactMatcher.normalizedPhone("+62 812-999-0000"), "129990000")
+        XCTAssertEqual(ContactMatcher.normalizedPhone("0812 999 0000"), "129990000")
         XCTAssertNil(ContactMatcher.normalizedPhone("12345"))
     }
 }
