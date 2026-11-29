@@ -7,13 +7,13 @@ enum CleanCategory: String, CaseIterable, Identifiable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .blurry: "Blurry photos"
-        case .screenshots: "Screenshots"
-        case .recordings: "Screen recordings"
-        case .similar: "Duplicates and similar"
-        case .largeVideos: "Large videos"
-        case .darkPhotos: "Dark photos"
-        case .nightShots: "Night shots"
+        case .blurry: "Foto Buram"
+        case .screenshots: "Tangkapan Layar"
+        case .recordings: "Rekaman Layar"
+        case .similar: "Foto Duplikat & Mirip"
+        case .largeVideos: "Video Berukuran Besar"
+        case .darkPhotos: "Foto Terlalu Gelap"
+        case .nightShots: "Foto Mode Malam"
         }
     }
     var displayTitle: String {
@@ -21,24 +21,24 @@ enum CleanCategory: String, CaseIterable, Identifiable {
     }
     var titleString: String {
         switch self {
-        case .blurry: "Foto buram"
-        case .screenshots: "Tangkapan layar"
-        case .recordings: "Rekaman layar"
-        case .similar: "Foto duplikat & mirip"
-        case .largeVideos: "Video ukuran besar"
-        case .darkPhotos: "Foto gelap"
-        case .nightShots: "Foto malam"
+        case .blurry: "Foto Buram"
+        case .screenshots: "Tangkapan Layar"
+        case .recordings: "Rekaman Layar"
+        case .similar: "Foto Duplikat & Mirip"
+        case .largeVideos: "Video Berukuran Besar"
+        case .darkPhotos: "Foto Terlalu Gelap"
+        case .nightShots: "Foto Mode Malam"
         }
     }
     var hint: LocalizedStringKey {
         switch self {
-        case .blurry: "Out of focus or shaken"
-        case .screenshots: "Old captures you no longer need"
-        case .recordings: "Videos of your screen"
-        case .similar: "Keeps the best shot in each set"
-        case .largeVideos: "25 MB and larger"
-        case .darkPhotos: "Underexposed and very dark"
-        case .nightShots: "Night mode captures for review"
+        case .blurry: "Foto goyang atau tidak fokus"
+        case .screenshots: "Tangkapan layar lama yang sudah tidak terpakai"
+        case .recordings: "Video layar yang memakan banyak ruang"
+        case .similar: "Menyimpan kualitas terbaik, memilih sisanya"
+        case .largeVideos: "Video berdurasi panjang di atas 25 MB"
+        case .darkPhotos: "Foto kurang cahaya atau gagal bidik"
+        case .nightShots: "Tangkapan malam hari untuk ditinjau"
         }
     }
     var symbol: String {
@@ -67,20 +67,20 @@ enum Topic: String, CaseIterable, Identifiable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .people: "People"
-        case .pets: "Pets"
-        case .food: "Food"
-        case .outdoors: "Outdoors and travel"
-        case .documents: "Documents"
+        case .people: "Wajah & Orang"
+        case .pets: "Hewan Peliharaan"
+        case .food: "Kuliner & Makanan"
+        case .outdoors: "Alam & Liburan"
+        case .documents: "Catatan & Dokumen"
         }
     }
     var displayTitle: String {
         switch self {
-        case .people: "People"
-        case .pets: "Pets"
-        case .food: "Food"
-        case .outdoors: "Outdoors dan perjalanan"
-        case .documents: "Documents"
+        case .people: "Wajah & Orang"
+        case .pets: "Hewan Peliharaan"
+        case .food: "Kuliner & Makanan"
+        case .outdoors: "Alam & Liburan"
+        case .documents: "Catatan & Dokumen"
         }
     }
     var symbol: String {

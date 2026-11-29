@@ -11,8 +11,8 @@ struct SweepView: View {
                     if scan.result.isEmpty {
                         EmptyState(
                             symbol: "checkmark.circle",
-                            title: "Nothing to sweep",
-                            message: "No blurry photos, screenshots, or clutter found."
+                            title: "Galeri Sudah Rapi",
+                            message: "Tidak ada foto buram, tangkapan layar, atau file sampah yang ditemukan."
                         )
                     } else {
                         list
@@ -20,13 +20,13 @@ struct SweepView: View {
                 case .denied:
                     PermissionState(
                         symbol: "photo.badge.exclamationmark",
-                        title: "Photos access is off",
-                        message: "Turn on photo access in Settings so Lega can scan."
+                        title: "Akses Foto Dinonaktifkan",
+                        message: "Aktifkan akses foto di Pengaturan agar Lega bisa memindai galerimu."
                     )
                 case .scanning:
                     VStack(spacing: 16) {
                         ProgressLine(value: scan.progress)
-                        Text("Scanning your library...")
+                        Text("Memindai galeri fotomu...")
                             .font(Lega.body())
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -34,14 +34,14 @@ struct SweepView: View {
                 default:
                     EmptyState(
                         symbol: "wind",
-                        title: "Scan first",
-                        message: "Lega looks for blurry shots, screenshots, duplicates, dark photos and big videos.",
-                        actionTitle: "Scan photo library",
+                        title: "Pindai Dulu",
+                        message: "Lega mencari foto buram, tangkapan layar, duplikat, foto gelap, dan video berukuran besar.",
+                        actionTitle: "Mulai Pindai Foto",
                         action: { scan.scan() }
                     )
                 }
             }
-            .navigationTitle("Sweep")
+            .navigationTitle("Sapuan")
             .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
@@ -50,7 +50,7 @@ struct SweepView: View {
         ScrollView {
             VStack(spacing: 12) {
                 if scan.isLimited {
-                    Banner(text: "Lega can only see the photos you shared. Allow all photos in Settings for a full scan.")
+                    Banner(text: "Lega hanya bisa melihat foto yang kamu izinkan. Aktifkan akses penuh di Pengaturan untuk hasil pindaian terbaik.")
                 }
 
                 let nonKeeperMaxCategory = topCategoryByCount
@@ -207,7 +207,7 @@ struct CategoryDetailView: View {
                 if scan.isDeleting {
                     ProgressView().tint(Lega.onAccent)
                 } else {
-                    Text("Delete \(selectedHere.count) items (\(Format.bytes(selectedBytes)))")
+                    Text("Hapus \(selectedHere.count) item (\(Format.bytes(selectedBytes)))")
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -215,29 +215,29 @@ struct CategoryDetailView: View {
             .padding(Lega.gutter)
             .background(Lega.bg)
         }
-        .alert("Delete selected items?", isPresented: $confirming) {
-            Button("Delete", role: .destructive) {
+        .alert("Hapus item yang dipilih?", isPresented: $confirming) {
+            Button("Hapus", role: .destructive) {
                 let ids = selectedHere
                 Task {
                     let outcome = await scan.delete(ids: ids)
                     switch outcome {
                     case .deleted(let count, let bytes):
                         LegaHaptic.success()
-                        message = tr("Deleted \(count) items. iOS keeps them in Recently Deleted for 30 days, so \(Format.bytes(bytes)) is freed once you empty that album.")
+                        message = tr("Berhasil menghapus \(count) item. iOS menyimpannya di Album Terhapus Baru-Baru Ini selama 30 hari. \(Format.bytes(bytes)) akan bebas setelah album tersebut dikosongkan.")
                     case .cancelled:
                         message = nil
                     case .failed(let reason):
-                        message = tr("Could not delete: \(reason)")
+                        message = tr("Gagal menghapus: \(reason)")
                     }
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Batalkan", role: .cancel) {}
         } message: {
             let favorites = scan.favoritesInSelection(selectedHere)
             if favorites > 0 {
-                Text("This includes \(favorites) favorites. iOS will ask you to confirm.")
+                Text("Termasuk \(favorites) item favorit. iOS akan meminta konfirmasi.")
             } else {
-                Text("iOS will ask you to confirm. Items go to Recently Deleted.")
+                Text("iOS akan meminta konfirmasi. Item akan masuk ke Album Terhapus Baru-Baru Ini.")
             }
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -292,7 +292,7 @@ struct CategoryDetailView: View {
         .accessibilityValue(item.isKeeper ? Text("Kept") : (isSelected ? Text("Selected") : Text("Not selected")))
         .accessibilityAddTraits(.isButton)
         .contextMenu {
-            Button("Mark as sensitive", systemImage: "eye.slash") { scan.markSensitive(item.id) }
+            Button("Tandai Sebagai Sensitif", systemImage: "eye.slash") { scan.markSensitive(item.id) }
         }
     }
 }
@@ -308,7 +308,7 @@ struct DuplicateCompareSheet: View {
         NavigationStack {
             LegaScreen {
                 VStack(spacing: 16) {
-                    Text("Select which shot to keep")
+                    Text("Pilih foto yang ingin dipertahankan")
                         .font(Lega.display(.title3))
                         .foregroundStyle(Lega.fg)
                         .padding(.top, 12)
@@ -328,7 +328,7 @@ struct DuplicateCompareSheet: View {
                                     .font(Lega.label().weight(.bold))
                                     .foregroundStyle(Lega.fg)
 
-                                Button(isKept ? "Keeping" : "Keep this") {
+                                Button(isKept ? "Dipertahankan" : "Pertahankan Ini") {
                                     LegaHaptic.impact(.light)
                                     selectedKeepID = item.id
                                     updateKeep(keptID: item.id)
@@ -343,14 +343,14 @@ struct DuplicateCompareSheet: View {
 
                     Spacer()
 
-                    Button("Done") {
+                    Button("Selesai") {
                         dismiss()
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(Lega.gutter)
                 }
             }
-            .navigationTitle("Compare Duplicates")
+            .navigationTitle("Bandingkan Duplikat")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

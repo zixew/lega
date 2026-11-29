@@ -1,4 +1,5 @@
 import SwiftUI
+import Photos
 
 struct StorageSnapshot {
     let total: Int64
@@ -11,6 +12,37 @@ struct StorageSnapshot {
         return StorageSnapshot(
             total: Int64(values?.volumeTotalCapacity ?? 0),
             available: values?.volumeAvailableCapacityForImportantUsage ?? 0
+        )
+    }
+}
+
+/// Rough breakdown of used storage for the visual bar.
+struct StorageBreakdownData {
+    let photosBytes: Int64
+    let videosBytes: Int64
+    let junkBytes: Int64   // reclaimable from scan
+    let totalUsed: Int64
+
+    var freeBytes: Int64 { max(totalUsed - photosBytes - videosBytes - junkBytes, 0) }
+
+    static let empty = StorageBreakdownData(photosBytes: 0, videosBytes: 0, junkBytes: 0, totalUsed: 0)
+
+    /// Rough estimate from photo/video counts × typical median sizes.
+    static func estimate(storage: StorageSnapshot, reclaimable: Int64) -> StorageBreakdownData {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard status == .authorized || status == .limited else {
+            return StorageBreakdownData(photosBytes: 0, videosBytes: 0, junkBytes: reclaimable, totalUsed: storage.used)
+        }
+        let photoCount = Int64(PHAsset.fetchAssets(with: .image, options: nil).count)
+        let videoCount = Int64(PHAsset.fetchAssets(with: .video, options: nil).count)
+        // median: ~4MB per photo, ~50MB per video (rough)
+        let estimatedPhotos = min(photoCount * 4_000_000, storage.used)
+        let estimatedVideos = min(videoCount * 50_000_000, max(storage.used - estimatedPhotos, 0))
+        return StorageBreakdownData(
+            photosBytes: estimatedPhotos,
+            videosBytes: estimatedVideos,
+            junkBytes: reclaimable,
+            totalUsed: storage.used
         )
     }
 }
@@ -119,6 +151,7 @@ struct HomeView: View {
     @EnvironmentObject private var scan: ScanStore
     @Binding var tab: AppTab
     @State private var storage = StorageSnapshot.read()
+    @State private var breakdown = StorageBreakdownData.empty
     @State private var showSettings = false
     @State private var showJunkCleaner = false
     @State private var showWebShield = false
@@ -130,12 +163,25 @@ struct HomeView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         header
-                        
+
+                        // Live device status pill
+                        HStack {
+                            Spacer()
+                            DeviceStatusPill()
+                            Spacer()
+                        }
+                        .padding(.top, -8)
+
                         ring
                             .padding(.vertical, 4)
 
                         // Stat row (3 metrics)
                         statRow
+
+                        // Storage breakdown visual bar
+                        if storage.total > 0 {
+                            breakdownBar
+                        }
 
                         controls
                             .padding(.vertical, 2)
@@ -155,7 +201,7 @@ struct HomeView: View {
                         }
 
                         if scan.isLimited && scan.phase == .done {
-                            Banner(text: "Lega can only see the photos you shared. Allow all photos in Settings for a full scan.")
+                            Banner(text: "Lega hanya bisa melihat foto yang kamu izinkan. Aktifkan akses penuh di Pengaturan untuk hasil pindaian terbaik.")
                         }
 
                         // Sparkline history trend
@@ -199,7 +245,15 @@ struct HomeView: View {
                         }
                 }
             }
-            .onAppear { storage = StorageSnapshot.read() }
+            .onAppear {
+                storage = StorageSnapshot.read()
+                let snap = storage
+                let reclaim = scan.reclaimable
+                Task.detached(priority: .background) {
+                    let bd = StorageBreakdownData.estimate(storage: snap, reclaimable: reclaim)
+                    await MainActor.run { breakdown = bd }
+                }
+            }
         }
     }
 
@@ -224,6 +278,31 @@ struct HomeView: View {
         .foregroundStyle(Lega.fg)
     }
 
+    @ViewBuilder private var breakdownBar: some View {
+        let total = Double(max(storage.used, 1))
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Rincian Penyimpanan")
+                        .font(Lega.label().weight(.medium))
+                        .foregroundStyle(Lega.fgMuted)
+                    Spacer()
+                    Text(Format.bytes(storage.used) + " terpakai")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Lega.fgMuted)
+                }
+
+                StorageBreakdownBar(segments: [
+                    .init(label: "Foto",    color: Color.blue,   fraction: Double(breakdown.photosBytes) / total),
+                    .init(label: "Video",   color: Color.indigo, fraction: Double(breakdown.videosBytes) / total),
+                    .init(label: "Sampah",  color: Lega.warning, fraction: Double(max(breakdown.junkBytes, 0)) / total),
+                    .init(label: "Lainnya", color: Lega.fgMuted.opacity(0.4), fraction: Double(breakdown.freeBytes) / total),
+                ])
+            }
+        }
+        .animation(LegaAnimation.spring, value: breakdown.photosBytes)
+    }
+
     @ViewBuilder private var ring: some View {
         switch scan.phase {
         case .scanning:
@@ -231,7 +310,7 @@ struct HomeView: View {
                 storage: storage,
                 reclaimable: 0,
                 centerTitle: "\(Int(scan.progress * 100))%",
-                centerCaption: "Scanning...",
+                centerCaption: "Memindai...",
                 isScanning: true,
                 scanProgress: scan.progress
             )
@@ -240,14 +319,14 @@ struct HomeView: View {
                 storage: storage,
                 reclaimable: scan.reclaimable,
                 centerTitle: Format.bytes(scan.reclaimable),
-                centerCaption: "ready to free"
+                centerCaption: "bisa dibebaskan"
             )
         default:
             SpaceRing(
                 storage: storage,
                 reclaimable: 0,
                 centerTitle: Format.bytes(storage.available),
-                centerCaption: "free now"
+                centerCaption: "ruang kosong saat ini"
             )
         }
     }
@@ -325,7 +404,7 @@ struct HomeView: View {
     @ViewBuilder private var controls: some View {
         switch scan.phase {
         case .idle:
-            Button("Scan photo library") {
+            Button("Mulai Pindai Foto") {
                 LegaHaptic.impact()
                 scan.scan()
             }
@@ -334,7 +413,7 @@ struct HomeView: View {
             VStack(spacing: 12) {
                 ProgressLine(value: scan.progress)
                     .animation(LegaAnimation.spring, value: scan.progress)
-                Button("Cancel") {
+                Button("Batalkan") {
                     LegaHaptic.impact()
                     scan.cancel()
                 }
@@ -371,15 +450,15 @@ struct HomeView: View {
         case .denied:
             PermissionState(
                 symbol: "photo.badge.exclamationmark",
-                title: "Photos access is off",
-                message: "Lega needs to read your photo library to find clutter. Nothing leaves your phone."
+                title: "Akses Foto Dinonaktifkan",
+                message: "Lega butuh izin baca galeri untuk menemukan file yang bisa dibersihkan. Data kamu tidak keluar dari ponsel."
             )
         case .failed(let message):
             VStack(spacing: 12) {
                 Text(message)
                     .font(Lega.label())
                     .foregroundStyle(Lega.danger)
-                Button("Try again") { scan.scan() }
+                Button("Coba Lagi") { scan.scan() }
                     .buttonStyle(PrimaryButtonStyle())
             }
         }
@@ -435,7 +514,7 @@ struct HomeView: View {
                     .foregroundStyle(Lega.fgMuted)
             }
             if scan.result.isEmpty {
-                Text("Nothing to sweep right now.")
+                Text("Galeri sudah bersih — tidak ada yang perlu dibersihkan saat ini.")
                     .font(Lega.body())
                     .foregroundStyle(Lega.fgMuted)
             }

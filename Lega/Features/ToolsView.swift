@@ -7,13 +7,13 @@ struct ToolsView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         row("arrow.down.doc.fill", "Kompresi Hub", "Foto, video, dan PDF dalam satu tempat", CompressHubView())
-                        row("trash.fill", "Pembersih Cache & Sampah", "Bersihkan cache sistem, safari, dan kelola aplikasi", JunkCleanerView())
+                        row("trash.fill", "Pembersih File Sisa & Cache", "Bersihkan cache sistem, Safari, dan kelola aplikasi", JunkCleanerView())
                         row("shield.checkered", "Lega Web Shield", "Anti iklan, anti pop-up judol, dan anti redirect belanja", WebShieldView())
-                        row("livephoto", "Live Photos", "Turn them into still photos", LivePhotosView())
-                        row("person.crop.circle.badge.minus", "Contacts", "Merge duplicates, remove empty ones", ContactsView())
-                        row("calendar", "Calendar and reminders", "Remove old events and finished reminders", AgendaView())
-                        row("heart.text.square", "Device health", "Storage, battery and system", HealthView())
-                        row("wifi", "Network", "Speed test and connection checks", NetworkView())
+                        row("livephoto", "Live Photos", "Ubah Live Photos menjadi foto statis dan hemat ruang", LivePhotosView())
+                        row("person.crop.circle.badge.minus", "Kontak", "Gabungkan duplikat dan hapus kontak kosong", ContactsView())
+                        row("calendar", "Kalender & Pengingat", "Hapus acara lama dan pengingat yang sudah selesai", AgendaView())
+                        row("heart.text.square", "Kesehatan Perangkat", "Penyimpanan, baterai, dan kondisi sistem", HealthView())
+                        row("wifi", "Jaringan", "Uji kecepatan dan periksa koneksi internet", NetworkView())
                     }
                     .padding(Lega.gutter)
                     .padding(.bottom, 70)
@@ -21,7 +21,7 @@ struct ToolsView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .navigationTitle("Tools")
+            .navigationTitle("Peralatan")
             .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
@@ -65,11 +65,11 @@ struct LivePhotosView: View {
     var body: some View {
         LegaScreen {
             if denied {
-                PermissionState(symbol: "photo.badge.exclamationmark", title: "Photos access is off", message: "Turn on photo access in Settings to convert Live Photos.")
+                PermissionState(symbol: "photo.badge.exclamationmark", title: "Akses Foto Dinonaktifkan", message: "Aktifkan akses foto di Pengaturan untuk mengonversi Live Photos.")
             } else if loading {
                 ProgressView()
             } else if rows.isEmpty {
-                EmptyState(symbol: "livephoto", title: "No Live Photos", message: "Your library has no Live Photos to convert.")
+                EmptyState(symbol: "livephoto", title: "Tidak Ada Live Photos", message: "Galerimu tidak memiliki Live Photos untuk diubah.")
             } else {
                 ScrollView {
                     VStack(spacing: 20) {
@@ -145,11 +145,11 @@ struct LivePhotosView: View {
             rows = MediaService.livePhotos()
             loading = false
         }
-        .alert("Convert Live Photos?", isPresented: $confirming) {
-            Button("Convert", role: .destructive) { convert() }
-            Button("Cancel", role: .cancel) {}
+        .alert("Ubah Live Photos Jadi Statis?", isPresented: $confirming) {
+            Button("Ubah Sekarang", role: .destructive) { convert() }
+            Button("Batalkan", role: .cancel) {}
         } message: {
-            Text("Each Live Photo becomes a still photo with the same date and place. The motion is removed.")
+            Text("Setiap Live Photo akan menjadi foto biasa dengan tanggal dan lokasi yang sama. Klip gerakannya dihapus permanen.")
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
@@ -164,9 +164,9 @@ struct LivePhotosView: View {
             converting = false
             rows = MediaService.livePhotos()
             if result.cancelled && result.converted == 0 {
-                message = tr("Nothing changed.")
+                message = tr("Tidak ada perubahan.")
             } else {
-                message = tr("Converted \(result.converted), failed \(result.failed). About \(Format.bytes(result.savedBytes)) freed after you empty Recently Deleted.")
+                message = tr("Berhasil mengubah \(result.converted) foto, \(result.failed) gagal. Sekitar \(Format.bytes(result.savedBytes)) akan bebas setelah Album Terhapus dikosongkan.")
             }
         }
     }

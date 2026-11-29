@@ -128,7 +128,7 @@ struct PermissionState: View {
             symbol: symbol,
             title: title,
             message: message,
-            actionTitle: "Open Settings",
+            actionTitle: "Buka Pengaturan",
             action: {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
@@ -482,5 +482,128 @@ struct BouncyButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
             .opacity(configuration.isPressed ? 0.9 : 1.0)
             .animation(.spring(response: 0.25, dampingFraction: 0.65), value: configuration.isPressed)
+    }
+}
+
+// MARK: - StorageBreakdownBar
+
+/// Multi-segment proportional bar: Photos | Videos | Junk | Free
+struct StorageBreakdownBar: View {
+    struct Segment {
+        let label: String
+        let color: Color
+        let fraction: Double
+    }
+
+    let segments: [Segment]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Bar
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(segments.indices, id: \.self) { i in
+                        let seg = segments[i]
+                        let w = max(geo.size.width * seg.fraction, seg.fraction > 0 ? 4 : 0)
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(seg.color)
+                            .frame(width: w)
+                    }
+                }
+                .frame(height: 8)
+                .clipShape(Capsule())
+            }
+            .frame(height: 8)
+            .animation(LegaAnimation.spring, value: segments.map(\.fraction))
+
+            // Legend
+            HStack(spacing: 12) {
+                ForEach(segments.indices, id: \.self) { i in
+                    let seg = segments[i]
+                    if seg.fraction > 0.005 {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(seg.color)
+                                .frame(width: 7, height: 7)
+                            Text(seg.label)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - DeviceStatusPill
+
+/// Live battery + thermal capsule shown at top of HomeView
+struct DeviceStatusPill: View {
+    private var batteryLevel: Float {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        return UIDevice.current.batteryLevel
+    }
+    private var isCharging: Bool {
+        let s = UIDevice.current.batteryState
+        return s == .charging || s == .full
+    }
+    private var thermalOK: Bool {
+        ProcessInfo.processInfo.thermalState == .nominal
+    }
+    private var thermalWarm: Bool {
+        ProcessInfo.processInfo.thermalState == .fair
+    }
+    private var statusColor: Color {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return Lega.success
+        case .fair: return Lega.warning
+        default: return Lega.danger
+        }
+    }
+    private var thermalLabel: String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return "Stabil"
+        case .fair: return "Hangat"
+        case .serious: return "Panas"
+        case .critical: return "Kritis"
+        @unknown default: return "–"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            // Battery
+            HStack(spacing: 5) {
+                Image(systemName: isCharging ? "bolt.fill" : (batteryLevel < 0.2 ? "battery.25" : "battery.100"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(batteryLevel < 0.2 && !isCharging ? Lega.danger : Lega.fg)
+                if batteryLevel >= 0 {
+                    Text("\(Int(batteryLevel * 100))%")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Lega.fg)
+                }
+            }
+
+            Divider()
+                .frame(height: 12)
+                .background(Lega.line)
+
+            // Thermal
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 6, height: 6)
+                Text(thermalLabel)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Lega.fg)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Lega.surface, in: Capsule())
+        .overlay(Capsule().stroke(Lega.line, lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Baterai \(batteryLevel >= 0 ? "\(Int(batteryLevel*100))%" : "–"), suhu \(thermalLabel)")
     }
 }

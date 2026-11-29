@@ -225,7 +225,7 @@ struct WebShieldView: View {
     private var urlTesterCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Uji Coba Filter (Simulator)", systemImage: "bolt.shield.fill")
+                Label("Uji Coba Filter Langsung", systemImage: "bolt.shield.fill")
                     .font(Lega.body(.headline))
                     .foregroundStyle(Lega.accent)
 

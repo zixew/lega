@@ -19,10 +19,8 @@ struct SettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            LegaScreen {
-                ScrollView {
-                    VStack(spacing: 16) {
-                        // MARK: Theme Card
+            ScrollView {
+                VStack(spacing: 16) {                        // MARK: Theme Card
                         Card {
                             VStack(alignment: .leading, spacing: 10) {
                                 Label("Tampilan & Tema", systemImage: "paintbrush.fill")
@@ -220,7 +218,7 @@ struct SettingsSheet: View {
                     .padding(Lega.gutter)
                     .padding(.bottom, 60)
                 }
-            }
+            .background(Lega.bg.ignoresSafeArea())
             .navigationTitle("Pengaturan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

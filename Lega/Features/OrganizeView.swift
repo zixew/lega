@@ -16,8 +16,8 @@ struct OrganizeView: View {
                     if scan.result.topics.values.allSatisfy(\.isEmpty) {
                         EmptyState(
                             symbol: "square.grid.2x2",
-                            title: "No photo clusters",
-                            message: "Lega didn't find enough photos of people, pets, or food to group."
+                            title: "Belum Ada Klaster Foto",
+                            message: "Lega belum menemukan cukup foto orang, hewan, atau makanan untuk dikelompokkan."
                         )
                     } else {
                         content
@@ -25,13 +25,13 @@ struct OrganizeView: View {
                 case .denied:
                     PermissionState(
                         symbol: "photo.badge.exclamationmark",
-                        title: "Photos access is off",
-                        message: "Turn on photo access in Settings to organize photos."
+                        title: "Akses Foto Dinonaktifkan",
+                        message: "Aktifkan akses foto di Pengaturan untuk mengorganisir galerimu."
                     )
                 case .scanning:
                     VStack(spacing: 16) {
                         ProgressLine(value: scan.progress)
-                        Text("Clustering photos into topics...")
+                        Text("Mengelompokkan foto ke dalam kategori...")
                             .font(Lega.body())
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -39,14 +39,14 @@ struct OrganizeView: View {
                 default:
                     EmptyState(
                         symbol: "square.grid.2x2",
-                        title: "Scan first",
-                        message: "Lega sorts your photos into people, pets, food, travel and documents on-device.",
-                        actionTitle: "Scan photo library",
+                        title: "Pindai Dulu",
+                        message: "Lega mengelompokkan foto kamu berdasarkan orang, hewan, makanan, perjalanan, dan dokumen — semua di perangkat.",
+                        actionTitle: "Mulai Pindai Foto",
                         action: { scan.scan() }
                     )
                 }
             }
-            .navigationTitle("Organize")
+            .navigationTitle("Kategori Cerdas")
             .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
@@ -74,7 +74,7 @@ struct OrganizeView: View {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(topic.title)
                                                 .font(Lega.body(.headline))
-                                            Text("\(items.count) photos")
+                                            Text("\(items.count) foto")
                                                 .font(Lega.label())
                                                 .foregroundStyle(Lega.fgMuted)
                                         }
@@ -100,9 +100,9 @@ struct OrganizeView: View {
                                 .foregroundStyle(Lega.fgMuted)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Sensitive")
+                                Text("Foto Sensitif")
                                     .font(Lega.body(.headline))
-                                Text("Skipped by every scan")
+                                Text("Dilewati di setiap pemindaian")
                                     .font(Lega.label())
                                     .foregroundStyle(Lega.fgMuted)
                             }
@@ -218,8 +218,8 @@ struct SensitiveListView: View {
             if store.ids.isEmpty {
                 EmptyState(
                     symbol: "eye.slash",
-                    title: "No sensitive photos",
-                    message: "Long-press any photo in Sweep to mark it sensitive. Lega will ignore it completely."
+                    title: "Belum Ada Foto Sensitif",
+                    message: "Tekan lama foto mana saja di Sapuan dan tandai sebagai sensitif. Lega akan mengabaikannya sepenuhnya."
                 )
             } else {
                 ScrollView {
@@ -245,7 +245,7 @@ struct SensitiveListView: View {
                 }
             }
         }
-        .navigationTitle("Sensitive Photos")
+        .navigationTitle("Foto Sensitif")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

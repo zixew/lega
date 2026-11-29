@@ -20,10 +20,10 @@ struct HealthView: View {
 
     private var batteryState: String {
         switch UIDevice.current.batteryState {
-        case .charging: return "Charging"
-        case .full: return "Full"
-        case .unplugged: return "On Battery"
-        default: return "Unknown"
+        case .charging: return "Sedang Mengisi Daya"
+        case .full: return "Penuh"
+        case .unplugged: return "Menggunakan Baterai"
+        default: return "Tidak Diketahui"
         }
     }
 
@@ -42,11 +42,11 @@ struct HealthView: View {
 
     private var thermalText: String {
         switch thermalState {
-        case .nominal: return "Normal (Cool)"
-        case .fair: return "Slightly warm"
-        case .serious: return "Hot"
-        case .critical: return "Very hot"
-        @unknown default: return "Unknown"
+        case .nominal: return "Normal (Dingin)"
+        case .fair: return "Sedikit Hangat"
+        case .serious: return "Panas"
+        case .critical: return "Sangat Panas"
+        @unknown default: return "Tidak Diketahui"
         }
     }
 
@@ -93,7 +93,7 @@ struct HealthView: View {
                                     .font(Lega.display(.title))
                                     .foregroundStyle(Lega.fg)
 
-                                Text(lowPower ? "Low Power Mode On" : "Standard Power")
+                                Text(lowPower ? "Mode Hemat Daya Aktif" : "Daya Standar")
                                     .font(.caption)
                                     .foregroundStyle(Lega.fgMuted)
                             }
@@ -109,7 +109,7 @@ struct HealthView: View {
                                 Circle()
                                     .fill(thermalColor)
                                     .frame(width: 10, height: 10)
-                                Text("Thermal State")
+                                Text("Kondisi Termal")
                                     .font(Lega.body(.headline))
                                 Spacer()
                                 Text(thermalText)
@@ -125,16 +125,16 @@ struct HealthView: View {
                     // Device Metrics
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            line("Physical Memory", Format.bytes(Int64(ProcessInfo.processInfo.physicalMemory)))
-                            line("Photos in Library", "\(photos)")
-                            line("Videos in Library", "\(videos)")
-                            line("iOS Version", UIDevice.current.systemVersion)
-                            line("Device Hardware", model)
+                            line("Memori Fisik", Format.bytes(Int64(ProcessInfo.processInfo.physicalMemory)))
+                            line("Foto di Galeri", "\(photos)")
+                            line("Video di Galeri", "\(videos)")
+                            line("Versi iOS", UIDevice.current.systemVersion)
+                            line("Model Perangkat", model)
                         }
                         .foregroundStyle(Lega.fg)
                     }
 
-                    Text("Lega cannot clear other apps' caches or RAM directly due to iOS sandbox security.")
+                    Text("Lega tidak dapat menghapus cache atau RAM aplikasi lain secara langsung karena pembatasan sandbox iOS.")
                         .font(Lega.label())
                         .foregroundStyle(Lega.fgMuted)
                         .padding(.top, 4)
@@ -144,7 +144,7 @@ struct HealthView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle("Device health")
+        .navigationTitle("Kesehatan Perangkat")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             storage = StorageSnapshot.read()
