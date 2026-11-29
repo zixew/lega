@@ -16,6 +16,17 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .nightShots: "Night shots"
         }
     }
+    var displayTitle: String {
+        switch self {
+        case .blurry: "Blurry photos"
+        case .screenshots: "Screenshots"
+        case .recordings: "Screen recordings"
+        case .similar: "Duplicates and similar"
+        case .largeVideos: "Large videos"
+        case .darkPhotos: "Dark photos"
+        case .nightShots: "Night shots"
+        }
+    }
     var hint: LocalizedStringKey {
         switch self {
         case .blurry: "Out of focus or shaken"
@@ -57,6 +68,15 @@ enum Topic: String, CaseIterable, Identifiable {
         case .pets: "Pets"
         case .food: "Food"
         case .outdoors: "Outdoors and travel"
+        case .documents: "Documents"
+        }
+    }
+    var displayTitle: String {
+        switch self {
+        case .people: "People"
+        case .pets: "Pets"
+        case .food: "Food"
+        case .outdoors: "Outdoors dan perjalanan"
         case .documents: "Documents"
         }
     }

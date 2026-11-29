@@ -118,7 +118,7 @@ struct HomeView: View {
                         if let insight = topRecommendation {
                             InsightCard(
                                 icon: insight.category.symbol,
-                                title: "\(insight.category.title) siap dibersihkan",
+                                title: "\(insight.category.displayTitle) siap dibersihkan",
                                 subtitle: "\(insight.count) item (\(Format.bytes(insight.bytes)))",
                                 actionTitle: "Tinjau",
                                 onTap: { tab = .sweep }
