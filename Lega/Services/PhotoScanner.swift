@@ -36,7 +36,7 @@ struct PhotoScanner {
         return result
     }
 
-    func run(skipping skip: Set<String>, progress: (Double) -> Void) throws -> ScanResult {
+    func run(limit: Int = 0, skipping skip: Set<String>, progress: (Double) -> Void) throws -> ScanResult {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let all = PHAsset.fetchAssets(with: options)
@@ -46,11 +46,17 @@ struct PhotoScanner {
         var analyzed: [(item: MediaItem, print: VNFeaturePrintObservation)] = []
         var analyzedCount = 0
 
+        // If limit is 0, scan all photos without cap
+        let effectiveCap = limit > 0 ? limit : Int.max
+
         for index in 0..<all.count {
             if Task.isCancelled { throw CancellationError() }
-            if index % 40 == 0 {
+            
+            // Report granular progress on every 5 assets
+            if index % 5 == 0 || index == all.count - 1 {
                 try Self.checkAuthorization()
-                progress(Double(index) / Double(max(all.count, 1)))
+                let fraction = Double(index + 1) / Double(max(all.count, 1))
+                progress(fraction)
             }
             let asset = all.object(at: index)
             if skip.contains(asset.localIdentifier) { continue }
@@ -74,7 +80,7 @@ struct PhotoScanner {
                 result.cleanup[.screenshots, default: []].append(item)
                 continue
             }
-            guard analyzedCount < Self.imageCap else { continue }
+            guard analyzedCount < effectiveCap else { continue }
             analyzedCount += 1
 
             autoreleasepool {

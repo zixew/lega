@@ -22,6 +22,8 @@ struct SpaceRing: View {
     let centerTitle: String
     let centerCaption: LocalizedStringKey
     var isScanning: Bool = false
+    /// When non-nil, overrides the ring fill fraction (used for real-time scan progress)
+    var scanProgress: Double? = nil
 
     @State private var animatedFraction: Double = 0
 
@@ -37,20 +39,28 @@ struct SpaceRing: View {
             // Track
             Circle()
                 .stroke(Lega.line, lineWidth: 24)
-            
-            // Base Used Storage
-            Circle()
-                .trim(from: 0, to: animatedFraction * usedFraction)
-                .stroke(Lega.fg.opacity(0.85), style: StrokeStyle(lineWidth: 24, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            
-            // Reclaimable storage highlight (Cyan Accent)
-            if reclaimable > 0 {
+
+            if let progress = scanProgress {
+                // Scanning mode: arc fills with real scan progress
                 Circle()
-                    .trim(from: max(usedFraction - reclaimFraction, 0), to: usedFraction)
+                    .trim(from: 0, to: max(0.02, progress))
                     .stroke(Lega.accent, style: StrokeStyle(lineWidth: 24, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(LegaAnimation.spring, value: reclaimable)
+                    .animation(LegaAnimation.spring, value: progress)
+            } else {
+                // Normal mode: used storage arc fills on appear
+                Circle()
+                    .trim(from: 0, to: animatedFraction * usedFraction)
+                    .stroke(Lega.fg.opacity(0.85), style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+
+                if reclaimable > 0 {
+                    Circle()
+                        .trim(from: max(usedFraction - reclaimFraction, 0), to: usedFraction)
+                        .stroke(Lega.accent, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(LegaAnimation.spring, value: reclaimable)
+                }
             }
 
             VStack(spacing: 4) {
@@ -58,6 +68,7 @@ struct SpaceRing: View {
                     .font(Lega.display(.largeTitle))
                     .minimumScaleFactor(0.55)
                     .lineLimit(1)
+                    .contentTransition(.numericText())
                 Text(centerCaption)
                     .font(Lega.label())
                     .foregroundStyle(Lega.fgMuted)
@@ -68,6 +79,7 @@ struct SpaceRing: View {
         }
         .frame(width: 250, height: 250)
         .onAppear {
+            guard scanProgress == nil else { return }
             if LegaAnimation.isReducedMotion {
                 animatedFraction = 1.0
             } else {
@@ -167,7 +179,8 @@ struct HomeView: View {
                 reclaimable: 0,
                 centerTitle: "\(Int(scan.progress * 100))%",
                 centerCaption: "Scanning...",
-                isScanning: true
+                isScanning: true,
+                scanProgress: scan.progress
             )
         case .done:
             SpaceRing(
@@ -229,6 +242,7 @@ struct HomeView: View {
         case .scanning:
             VStack(spacing: 12) {
                 ProgressLine(value: scan.progress)
+                    .animation(LegaAnimation.spring, value: scan.progress)
                 Button("Cancel") {
                     LegaHaptic.impact()
                     scan.cancel()
@@ -306,8 +320,12 @@ struct HomeView: View {
                     .animation(LegaAnimation.stagger(index), value: scan.phase)
                 }
             }
-            if scan.result.total > 0 && scan.result.analyzed >= PhotoScanner.imageCap {
-                Text("Scanned the \(PhotoScanner.imageCap) newest photos for blur and duplicates.")
+            if scan.result.total > 0 && scan.result.analyzed >= scan.result.total {
+                Text("Semua \(scan.result.total) foto telah dipindai.")
+                    .font(Lega.label())
+                    .foregroundStyle(Lega.fgMuted)
+            } else if scan.result.total > 0 {
+                Text("Memindai \(scan.result.analyzed) dari \(scan.result.total) foto terbaru untuk blur dan duplikat.")
                     .font(Lega.label())
                     .foregroundStyle(Lega.fgMuted)
             }

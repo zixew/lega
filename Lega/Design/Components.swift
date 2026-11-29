@@ -2,10 +2,25 @@ import SwiftUI
 import Photos
 
 struct LegaScreen<Content: View>: View {
+    @ObservedObject private var wallpaper = ThemeWallpaperStore.shared
     @ViewBuilder var content: Content
+
     var body: some View {
         ZStack {
             Lega.bg.ignoresSafeArea()
+
+            if wallpaper.isCustomMode, let image = wallpaper.customImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: CGFloat(wallpaper.blurRadius))
+                    .ignoresSafeArea()
+
+                // Scrim overlay for readability
+                Lega.bg.opacity(wallpaper.scrimOpacity)
+                    .ignoresSafeArea()
+            }
+
             content
         }
     }

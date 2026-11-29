@@ -133,30 +133,40 @@ struct OrganizeView: View {
             TopicDetailView(topic: topic, items: items)
         } label: {
             Card(elevated: true) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
+                VStack(alignment: .leading, spacing: 12) {
+                    // Header row: icon + text block + chevron
+                    HStack(alignment: .center, spacing: 10) {
                         Image(systemName: topic.symbol)
-                            .font(.title)
+                            .font(.title2)
                             .foregroundStyle(Lega.accent)
+                            .frame(width: 28, alignment: .center)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(topic.title)
                                 .font(Lega.display(.title2))
-                            Text("\(items.count) photos categorized")
+                                .lineLimit(1)
+                            Text("\(items.count) foto dikategorikan")
                                 .font(Lega.label())
                                 .foregroundStyle(Lega.fgMuted)
+                                .lineLimit(1)
                         }
-                        Spacer()
+                        Spacer(minLength: 4)
                         Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(Lega.fgMuted)
                     }
 
-                    // 3-photo preview strip
-                    HStack(spacing: 8) {
+                    // Photo strip — fixed height, clipped so thumbs never overflow
+                    HStack(spacing: 6) {
                         ForEach(items.prefix(3)) { item in
                             AssetThumb(id: item.id, side: 90)
-                                .frame(height: 80)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 90)
+                                .clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: Lega.radiusSmall))
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
                 .foregroundStyle(Lega.fg)
             }

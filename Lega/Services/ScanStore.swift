@@ -69,9 +69,10 @@ final class ScanStore: ObservableObject {
             }
             self.isLimited = status == .limited
             let skip = SensitiveStore.shared.ids
+            let scanLimit = UserDefaults.standard.integer(forKey: "lega.scan.limit")
             let outcome: Result<ScanResult, Error> = await Task.detached(priority: .userInitiated) {
                 do {
-                    let value = try PhotoScanner().run(skipping: skip) { fraction in
+                    let value = try PhotoScanner().run(limit: scanLimit, skipping: skip) { fraction in
                         Task { @MainActor [weak self] in self?.progress = fraction }
                     }
                     return .success(value)
