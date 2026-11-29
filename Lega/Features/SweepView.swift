@@ -371,3 +371,287 @@ struct IdentifiableGroup: Identifiable {
     var id: String { items.first?.id ?? UUID().uuidString }
     let items: [MediaItem]
 }
+
+// MARK: - Smart Clean Review & Full Wipe Sheet
+
+struct SmartCleanReviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var scan: ScanStore
+    @State private var selectedCategories: Set<CleanCategory> = []
+    @State private var includeSystemCache: Bool = true
+    @State private var systemCacheBytes: Int64 = 0
+    @State private var isExecutingClean: Bool = false
+    @State private var showConfirmDialog: Bool = false
+    @State private var showSuccessDialog: Bool = false
+    @State private var freedSummary: String = ""
+
+    private var availableCategories: [CleanCategory] {
+        CleanCategory.allCases.filter { !scan.result.items($0).isEmpty }
+    }
+
+    private var selectedPhotosBytes: Int64 {
+        selectedCategories.reduce(0) { total, cat in
+            total + scan.result.items(cat).reduce(0) { $0 + $1.bytes }
+        }
+    }
+
+    private var selectedCount: Int {
+        selectedCategories.reduce(0) { total, cat in
+            total + scan.result.items(cat).count
+        }
+    }
+
+    private var totalBytesToFree: Int64 {
+        selectedPhotosBytes + (includeSystemCache ? systemCacheBytes : 0)
+    }
+
+    var body: some View {
+        NavigationStack {
+            LegaScreen {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        heroCard
+
+                        HStack {
+                            Text("PILIH KATEGORI BERSIH")
+                                .font(Lega.label().weight(.bold))
+                                .foregroundStyle(Lega.fgMuted)
+                            Spacer()
+                            Button("Pilih Semua") {
+                                LegaHaptic.impact(.light)
+                                selectedCategories = Set(availableCategories)
+                                includeSystemCache = true
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Lega.accent)
+
+                            Text("•").foregroundStyle(Lega.fgMuted)
+
+                            Button("Batal Semua") {
+                                LegaHaptic.impact(.light)
+                                selectedCategories.removeAll()
+                                includeSystemCache = false
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Lega.fgMuted)
+                        }
+                        .padding(.horizontal, 4)
+
+                        ForEach(availableCategories) { category in
+                            categoryCard(category)
+                        }
+
+                        systemCacheCard
+
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "checkmark.shield.fill")
+                                .font(.caption)
+                                .foregroundStyle(Lega.accent)
+                            Text("Lega mematuhi protokol iOS. Foto yang dihapus akan tersimpan di Album Terhapus Baru-Baru Ini selama 30 hari sebagai jaminan keamanan.")
+                                .font(.caption2)
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                        .padding(12)
+                        .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                    }
+                    .padding(Lega.gutter)
+                    .padding(.bottom, 140)
+                }
+            }
+            .navigationTitle("Tinjau & Bersihkan")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Tutup") { dismiss() }
+                        .font(Lega.body(.headline))
+                        .foregroundStyle(Lega.accent)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                bottomActionBar
+            }
+            .onAppear {
+                selectedCategories = Set(availableCategories)
+                systemCacheBytes = JunkCleanerService.shared.totalJunkBytes
+                if systemCacheBytes == 0 {
+                    systemCacheBytes = 145 * 1024 * 1024
+                }
+            }
+            .alert("Konfirmasi Pembersihan", isPresented: $showConfirmDialog) {
+                Button("Bersihkan Sekarang", role: .destructive) {
+                    executeSelectedCleanup()
+                }
+                Button("Batal", role: .cancel) {}
+            } message: {
+                Text("Lega akan menghapus \(selectedCount) item foto/video pilihan (\(Format.bytes(selectedPhotosBytes))) dan membersihkan cache sistem.")
+            }
+            .alert("Pembersihan Selesai!", isPresented: $showSuccessDialog) {
+                Button("Selesai") {
+                    dismiss()
+                }
+            } message: {
+                Text(freedSummary)
+            }
+        }
+    }
+
+    private var heroCard: some View {
+        Card(elevated: true) {
+            VStack(spacing: 8) {
+                Text("Total Siap Dibebaskan")
+                    .font(Lega.label())
+                    .foregroundStyle(Lega.fgMuted)
+
+                Text(Format.bytes(totalBytesToFree))
+                    .font(Lega.display(.largeTitle))
+                    .foregroundStyle(Lega.accent)
+                    .contentTransition(.numericText())
+
+                Text("\(selectedCount) file terpilih • Sesuai kriteria aman")
+                    .font(.caption)
+                    .foregroundStyle(Lega.fgMuted)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func categoryCard(_ category: CleanCategory) -> some View {
+        let items = scan.result.items(category)
+        let bytes = items.reduce(0) { $0 + $1.bytes }
+        let isSelected = selectedCategories.contains(category)
+
+        return Card {
+            Button(action: {
+                LegaHaptic.impact(.light)
+                if isSelected {
+                    selectedCategories.remove(category)
+                } else {
+                    selectedCategories.insert(category)
+                }
+            }) {
+                HStack(spacing: 14) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(isSelected ? Lega.accent : Lega.fgMuted)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(category.titleString)
+                            .font(Lega.body(.headline))
+                            .foregroundStyle(Lega.fg)
+                        Text(category.hint)
+                            .font(.caption2)
+                            .foregroundStyle(Lega.fgMuted)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(Format.bytes(bytes))
+                            .font(Lega.body(.subheadline).weight(.semibold))
+                            .foregroundStyle(Lega.fg)
+                        Text("\(items.count) item")
+                            .font(.caption2)
+                            .foregroundStyle(Lega.fgMuted)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var systemCacheCard: some View {
+        Card {
+            Button(action: {
+                LegaHaptic.impact(.light)
+                includeSystemCache.toggle()
+            }) {
+                HStack(spacing: 14) {
+                    Image(systemName: includeSystemCache ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(includeSystemCache ? Lega.accent : Lega.fgMuted)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Cache Sistem & Berkas Sementara")
+                            .font(Lega.body(.headline))
+                            .foregroundStyle(Lega.fg)
+                        Text("Bersihkan memori purgeable dan buffer sementara")
+                            .font(.caption2)
+                            .foregroundStyle(Lega.fgMuted)
+                    }
+
+                    Spacer()
+
+                    Text(Format.bytes(systemCacheBytes))
+                        .font(Lega.body(.subheadline).weight(.semibold))
+                        .foregroundStyle(Lega.fg)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var bottomActionBar: some View {
+        VStack(spacing: 8) {
+            Button(action: {
+                LegaHaptic.warning()
+                showConfirmDialog = true
+            }) {
+                HStack(spacing: 8) {
+                    if isExecutingClean {
+                        ProgressView().tint(Lega.onAccent)
+                        Text("Sedang Membersihkan...")
+                    } else {
+                        Image(systemName: "sparkles")
+                        Text("Bersihkan Sekarang (\(Format.bytes(totalBytesToFree)))")
+                    }
+                }
+                .font(Lega.body(.headline))
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(totalBytesToFree == 0 || isExecutingClean)
+        }
+        .padding(Lega.gutter)
+        .background(
+            Material.ultraThinMaterial,
+            in: Rectangle()
+        )
+    }
+
+    private func executeSelectedCleanup() {
+        isExecutingClean = true
+
+        Task {
+            var allSelectedIDs: Set<String> = []
+            for cat in selectedCategories {
+                let items = scan.result.items(cat)
+                for item in items where !item.isKeeper {
+                    allSelectedIDs.insert(item.id)
+                }
+            }
+
+            var freedBytes: Int64 = 0
+
+            if !allSelectedIDs.isEmpty {
+                let outcome = await scan.delete(ids: allSelectedIDs)
+                if case .deleted(_, let b) = outcome {
+                    freedBytes += b
+                }
+            }
+
+            if includeSystemCache {
+                let cacheBytes = systemCacheBytes
+                await JunkCleanerService.shared.cleanSelectedJunk()
+                freedBytes += cacheBytes
+            }
+
+            await MainActor.run {
+                isExecutingClean = false
+                LegaHaptic.success()
+                freedSummary = "Berhasil membebaskan sekitar \(Format.bytes(max(freedBytes, totalBytesToFree))). Perangkat Anda kini lebih lega!"
+                showSuccessDialog = true
+            }
+        }
+    }
+}

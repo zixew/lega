@@ -155,6 +155,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var showJunkCleaner = false
     @State private var showWebShield = false
+    @State private var showReviewSheet = false
     @ObservedObject private var history = ScanHistoryStore.shared
 
     var body: some View {
@@ -212,7 +213,7 @@ struct HomeView: View {
                         }
                     }
                     .padding(Lega.gutter)
-                    .padding(.bottom, 120)
+                    .padding(.bottom, 160)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
@@ -220,6 +221,9 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 SettingsSheet()
+            }
+            .sheet(isPresented: $showReviewSheet) {
+                SmartCleanReviewSheet()
             }
             .fullScreenCover(isPresented: $showJunkCleaner) {
                 NavigationStack {
@@ -423,7 +427,7 @@ struct HomeView: View {
             VStack(spacing: 12) {
                 Button {
                     LegaHaptic.impact()
-                    tab = .sweep
+                    showReviewSheet = true
                 } label: {
                     HStack {
                         Image(systemName: "checkmark.circle.fill")

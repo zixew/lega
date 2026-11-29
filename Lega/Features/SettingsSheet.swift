@@ -95,6 +95,26 @@ struct SettingsSheet: View {
 
                                     Divider().background(Lega.line)
 
+                                    // Scale Mode Picker
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text("Mode Tampilan Gambar")
+                                            .font(Lega.label())
+                                            .foregroundStyle(Lega.fg)
+
+                                        Picker("Mode Tampilan", selection: $wallpaper.scaleModeRaw) {
+                                            ForEach(WallpaperScaleMode.allCases) { mode in
+                                                Text(mode.rawValue).tag(mode.rawValue)
+                                            }
+                                        }
+                                        .pickerStyle(.segmented)
+
+                                        Text(wallpaper.scaleMode.description)
+                                            .font(.caption2)
+                                            .foregroundStyle(Lega.fgMuted)
+                                    }
+
+                                    Divider().background(Lega.line)
+
                                     // Scrim Opacity
                                     VStack(alignment: .leading, spacing: 6) {
                                         HStack {

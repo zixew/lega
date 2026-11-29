@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import AVFoundation
 
 struct WebShieldView: View {
     @ObservedObject private var shield = WebShieldService.shared
@@ -159,6 +160,32 @@ struct WebShieldView: View {
                         Text("Filter Banner & Iklan Layar")
                             .font(Lega.body())
                         Text("Bersihkan banner pelacak yang memperlambat browser")
+                            .font(.caption)
+                            .foregroundStyle(Lega.fgMuted)
+                    }
+                }
+                .tint(Lega.accent)
+
+                Divider().background(Lega.line)
+
+                Toggle(isOn: $shield.blockYouTubeAds) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Blokir Iklan Video YouTube")
+                            .font(Lega.body())
+                        Text("Lewati otomatis iklan video dan hilangkan banner sponsor")
+                            .font(.caption)
+                            .foregroundStyle(Lega.fgMuted)
+                    }
+                }
+                .tint(Lega.accent)
+
+                Divider().background(Lega.line)
+
+                Toggle(isOn: $shield.youtubeBackgroundAudio) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Putar YouTube di Latar Belakang")
+                            .font(Lega.body())
+                        Text("Audio tetap menyala saat layar terkunci atau buka aplikasi lain")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -459,10 +486,51 @@ struct ShieldedWebView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        // Activate background audio playback
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+
         let config = WKWebViewConfiguration()
         let pref = WKWebpagePreferences()
         pref.allowsContentJavaScript = true
         config.defaultWebpagePreferences = pref
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+
+        // Injected YouTube Ad-Block & Background Playback Script
+        let userContentController = WKUserContentController()
+        let scriptSource = """
+        (function() {
+            function skipAds() {
+                var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
+                if (skipBtn) { skipBtn.click(); }
+                var adInterrupt = document.querySelector('.ad-showing, .ad-interrupting');
+                var video = document.querySelector('video');
+                if (video && adInterrupt) {
+                    video.muted = true;
+                    if (!isNaN(video.duration) && video.duration > 0) {
+                        video.currentTime = video.duration;
+                    }
+                }
+                var banners = document.querySelectorAll('ytd-promoted-sparkles-web-renderer, ytd-display-ad-renderer, #player-ads, .ytp-ad-overlay-container, ytd-ad-slot-renderer');
+                for (var i = 0; i < banners.length; i++) {
+                    banners[i].style.display = 'none';
+                }
+            }
+            setInterval(skipAds, 400);
+
+            document.addEventListener('visibilitychange', function(e) {
+                e.stopImmediatePropagation();
+            }, true);
+            try {
+                Object.defineProperty(document, 'hidden', { value: false, writable: false });
+                Object.defineProperty(document, 'visibilityState', { value: 'visible', writable: false });
+            } catch(e) {}
+        })();
+        """
+        let userScript = WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        userContentController.addUserScript(userScript)
+        config.userContentController = userContentController
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator

@@ -12,7 +12,9 @@ struct LegaApp: App {
 
     init() {
         let appearance = UITabBarAppearance()
-        appearance.configureWithTransparentBackground()
+        appearance.configureWithDefaultBackground()
+        appearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        appearance.backgroundColor = UIColor(Color.black.opacity(0.35))
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
     }
@@ -32,11 +34,11 @@ enum AppTab: Hashable, CaseIterable {
 
     var title: String {
         switch self {
-        case .home: "Home"
-        case .sweep: "Sweep"
-        case .organize: "Organize"
-        case .tools: "Tools"
-        case .vault: "Vault"
+        case .home: "Beranda"
+        case .sweep: "Sapuan"
+        case .organize: "Kategori"
+        case .tools: "Peralatan"
+        case .vault: "Brankas"
         }
     }
 
@@ -57,19 +59,19 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $tab) {
             HomeView(tab: $tab)
-                .tabItem { Label("Home", systemImage: "circle.dotted") }
+                .tabItem { Label("Beranda", systemImage: "circle.dotted") }
                 .tag(AppTab.home)
             SweepView()
-                .tabItem { Label("Sweep", systemImage: "wind") }
+                .tabItem { Label("Sapuan", systemImage: "wind") }
                 .tag(AppTab.sweep)
             OrganizeView()
-                .tabItem { Label("Organize", systemImage: "square.grid.2x2") }
+                .tabItem { Label("Kategori", systemImage: "square.grid.2x2") }
                 .tag(AppTab.organize)
             ToolsView()
-                .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
+                .tabItem { Label("Peralatan", systemImage: "wrench.and.screwdriver") }
                 .tag(AppTab.tools)
             VaultView()
-                .tabItem { Label("Vault", systemImage: "lock") }
+                .tabItem { Label("Brankas", systemImage: "lock") }
                 .tag(AppTab.vault)
         }
         .tint(Lega.accent)

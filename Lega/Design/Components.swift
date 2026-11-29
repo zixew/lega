@@ -13,18 +13,38 @@ struct LegaScreen<Content: View>: View {
                     Lega.bg.ignoresSafeArea()
 
                     if wallpaper.isCustomMode, let image = wallpaper.customImage {
-                        Image(uiImage: image)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
+                        wallpaperView(image)
                             .ignoresSafeArea()
 
                         // Scrim overlay for readability
-                        Lega.bg.opacity(max(0.45, wallpaper.scrimOpacity))
+                        Lega.bg.opacity(max(0.40, wallpaper.scrimOpacity))
                             .ignoresSafeArea()
                     }
                 }
                 .ignoresSafeArea()
             }
+    }
+
+    @ViewBuilder
+    private func wallpaperView(_ image: UIImage) -> some View {
+        Group {
+            switch wallpaper.scaleMode {
+            case .aspectFit:
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            case .aspectFill:
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            case .fill:
+                Image(uiImage: image)
+                    .resizable()
+            case .center:
+                Image(uiImage: image)
+            }
+        }
+        .blur(radius: max(0, wallpaper.blurRadius))
     }
 }
 

@@ -19,11 +19,14 @@ final class WebShieldService: ObservableObject {
     @AppStorage("lega.shield.blockJudol") var blockJudol: Bool = true
     @AppStorage("lega.shield.blockRedirects") var blockRedirects: Bool = true
     @AppStorage("lega.shield.blockPopups") var blockPopups: Bool = true
+    @AppStorage("lega.shield.blockYouTubeAds") var blockYouTubeAds: Bool = true
+    @AppStorage("lega.shield.youtubeBackgroundAudio") var youtubeBackgroundAudio: Bool = true
 
     // Real counters initialized at 0 (never fake mock numbers)
     @AppStorage("lega.shield.totalBlocked") var totalBlockedCount: Int = 0
     @AppStorage("lega.shield.judolBlocked") var judolBlockedCount: Int = 0
     @AppStorage("lega.shield.redirectsBlocked") var redirectsBlockedCount: Int = 0
+    @AppStorage("lega.shield.youtubeAdsBlocked") var youtubeAdsBlockedCount: Int = 0
 
     @Published var recentEvents: [BlockEventItem] = []
     @Published var isServerRunning: Bool = false
@@ -70,7 +73,19 @@ final class WebShieldService: ObservableObject {
             }
         }
 
-        // 3. Generic ad / tracker domain blocking
+        // 3. YouTube Ad endpoints
+        if blockYouTubeAds {
+            if urlString.contains("youtube.com/api/stats/ads") ||
+               urlString.contains("youtube.com/pagead") ||
+               urlString.contains("youtube.com/ptracking") ||
+               (urlString.contains("googlevideo.com") && urlString.contains("adformat")) {
+                youtubeAdsBlockedCount += 1
+                recordBlock(domain: "YouTube Ad Stream", category: "Iklan YouTube")
+                return (true, "Iklan Video YouTube")
+            }
+        }
+
+        // 4. Generic ad / tracker domain blocking
         if blockAds {
             if urlString.contains("adservice") || urlString.contains("pagead") || urlString.contains("/ads/") || urlString.contains("doubleclick") {
                 recordBlock(domain: host, category: "Iklan & Pelacak")
