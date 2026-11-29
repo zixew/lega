@@ -865,87 +865,50 @@ struct BlacklistManagerView: View {
     }
 }
 
-// MARK: - Safe Web Browser Sheet with Full YouTube & YouTube Music Support
+// MARK: - Safe Web Browser Sheet with Full YouTube Premium Experience
 
 struct SafeBrowserSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var currentURL: String = "https://youtube.com"
-    @State private var addressBarInput: String = "https://youtube.com"
+    @State private var currentURL: String = "https://m.youtube.com"
+    @State private var addressBarInput: String = "https://m.youtube.com"
     @State private var isLoading = false
     @State private var canGoBack = false
     @State private var canGoForward = false
     @State private var blockedCount = 0
     @State private var lastBlockedReason: String?
 
+    // YouTube Premium Features State
+    @State private var currentSpeed: Double = 1.0
+    @State private var isAudioOnlyMode: Bool = false
+    @State private var sleepTimerMinutes: Int = 0
+    @State private var sleepTimerSecondsRemaining: Int = 0
+    @State private var sleepTimerActive: Bool = false
+    @State private var triggerPiPToken = UUID()
+    @State private var speedCommandToken: (UUID, Double) = (UUID(), 1.0)
+    @State private var audioOnlyCommandToken: (UUID, Bool) = (UUID(), false)
+    @State private var pauseCommandToken = UUID()
+
+    let sleepTimerPublisher = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Top control bar
-                HStack(spacing: 8) {
-                    Button(action: { dismiss() }) {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.bold))
-                            .foregroundStyle(Lega.fg)
-                    }
+                topAddressBar
 
-                    HStack(spacing: 6) {
-                        Image(systemName: "lock.fill")
-                            .font(.caption2)
-                            .foregroundStyle(Lega.success)
+                // Premium Feature Bar (PiP, Speed, Audio Only, Sleep Timer)
+                premiumToolbar
 
-                        TextField("Ketik web atau cari...", text: $addressBarInput)
-                            .textFieldStyle(.plain)
-                            .font(.caption)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                            .onSubmit {
-                                navigateTo(addressBarInput)
-                            }
-
-                        if isLoading {
-                            ProgressView().scaleEffect(0.7)
-                        }
-                    }
-                    .padding(8)
-                    .background(Lega.surface2, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
-
-                    Button("Buka") {
-                        navigateTo(addressBarInput)
-                    }
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Lega.accent)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Lega.surface)
-
-                // Quick presets (YouTube, YouTube Music, Streaming)
-                HStack(spacing: 8) {
-                    presetWebButton(title: "YouTube", url: "https://m.youtube.com", icon: "play.rectangle.fill")
-                    presetWebButton(title: "YT Music", url: "https://music.youtube.com", icon: "music.note")
-                    presetWebButton(title: "Streaming", url: "https://google.com", icon: "magnifyingglass")
-
-                    Spacer()
-
-                    if blockedCount > 0 {
-                        Text("\(blockedCount) iklan/pop-up ditepis")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Lega.danger)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Lega.danger.opacity(0.15), in: Capsule())
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Lega.surface.opacity(0.85))
-
-                // The shielded webview
+                // The shielded webview with Premium Engine
                 ShieldedWebView(
                     urlString: $currentURL,
                     isLoading: $isLoading,
                     canGoBack: $canGoBack,
-                    canGoForward: $canGoForward
+                    canGoForward: $canGoForward,
+                    triggerPiPToken: triggerPiPToken,
+                    speedCommand: speedCommandToken,
+                    audioOnlyCommand: audioOnlyCommandToken,
+                    pauseCommand: pauseCommandToken
                 ) { reason in
                     blockedCount += 1
                     lastBlockedReason = reason
@@ -954,7 +917,194 @@ struct SafeBrowserSheet: View {
             }
             .background(Lega.bg)
             .navigationBarHidden(true)
+            .onReceive(sleepTimerPublisher) { _ in
+                guard sleepTimerActive, sleepTimerSecondsRemaining > 0 else { return }
+                sleepTimerSecondsRemaining -= 1
+                if sleepTimerSecondsRemaining == 0 {
+                    sleepTimerActive = false
+                    pauseCommandToken = UUID()
+                    LegaHaptic.warning()
+                }
+            }
         }
+    }
+
+    private var topAddressBar: some View {
+        HStack(spacing: 8) {
+            Button(action: { dismiss() }) {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(Lega.fg)
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "crown.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Color.yellow)
+
+                TextField("Ketik web atau cari...", text: $addressBarInput)
+                    .textFieldStyle(.plain)
+                    .font(.caption)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .onSubmit {
+                        navigateTo(addressBarInput)
+                    }
+
+                if isLoading {
+                    ProgressView().scaleEffect(0.7)
+                }
+            }
+            .padding(8)
+            .background(Lega.surface2, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+
+            Button("Buka") {
+                navigateTo(addressBarInput)
+            }
+            .font(.caption.weight(.bold))
+            .foregroundStyle(Lega.accent)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Lega.surface)
+    }
+
+    private var premiumToolbar: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                // Quick Web Presets
+                presetWebButton(title: "YouTube", url: "https://m.youtube.com", icon: "play.rectangle.fill")
+                presetWebButton(title: "YT Music", url: "https://music.youtube.com", icon: "music.note")
+
+                Spacer()
+
+                // PiP Floating Player Button
+                Button(action: {
+                    LegaHaptic.impact(.medium)
+                    triggerPiPToken = UUID()
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "pip.enter")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("PiP")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Lega.accent, in: Capsule())
+                    .foregroundStyle(Lega.onAccent)
+                }
+
+                // Playback Speed Menu
+                Menu {
+                    Button("0.75x") { setSpeed(0.75) }
+                    Button("1.0x (Normal)") { setSpeed(1.0) }
+                    Button("1.25x") { setSpeed(1.25) }
+                    Button("1.5x (Cepat)") { setSpeed(1.5) }
+                    Button("2.0x (Sangat Cepat)") { setSpeed(2.0) }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "gauge.with.needle")
+                            .font(.system(size: 9))
+                        Text(currentSpeed == 1.0 ? "1x" : "\(String(format: "%.2g", currentSpeed))x")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(Lega.surface2, in: Capsule())
+                    .foregroundStyle(Lega.fg)
+                }
+
+                // Audio Only Toggle
+                Button(action: {
+                    LegaHaptic.impact(.light)
+                    isAudioOnlyMode.toggle()
+                    audioOnlyCommandToken = (UUID(), isAudioOnlyMode)
+                }) {
+                    HStack(spacing: 3) {
+                        Image(systemName: isAudioOnlyMode ? "headphones" : "tv")
+                            .font(.system(size: 9))
+                        Text(isAudioOnlyMode ? "Audio Saja" : "Video")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(isAudioOnlyMode ? AnyShapeStyle(Lega.accent) : AnyShapeStyle(Lega.surface2), in: Capsule())
+                    .foregroundStyle(isAudioOnlyMode ? Lega.onAccent : Lega.fg)
+                }
+
+                // Sleep Timer Menu
+                Menu {
+                    Button("Matikan Timer") { stopSleepTimer() }
+                    Button("15 Menit") { startSleepTimer(minutes: 15) }
+                    Button("30 Menit") { startSleepTimer(minutes: 30) }
+                    Button("45 Menit") { startSleepTimer(minutes: 45) }
+                    Button("60 Menit") { startSleepTimer(minutes: 60) }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: sleepTimerActive ? "timer" : "moon.zzz.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(sleepTimerActive ? Lega.warning : Lega.fg)
+                        if sleepTimerActive {
+                            Text("\(sleepTimerSecondsRemaining / 60)m")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Lega.warning)
+                        } else {
+                            Text("Timer")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Lega.fg)
+                        }
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(sleepTimerActive ? Lega.warning.opacity(0.18) : Lega.surface2, in: Capsule())
+                }
+            }
+
+            // Zero Ads & Shield Indicator
+            HStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Lega.success)
+                    Text("YouTube Premium Experience Aktif (Bebas Iklan • Putar Latar Belakang)")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Lega.fgMuted)
+                }
+
+                Spacer()
+
+                if blockedCount > 0 {
+                    Text("\(blockedCount) iklan/pop-up ditepis")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Lega.danger)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Lega.danger.opacity(0.15), in: Capsule())
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Lega.surface.opacity(0.95))
+    }
+
+    private func setSpeed(_ speed: Double) {
+        LegaHaptic.impact(.light)
+        currentSpeed = speed
+        speedCommandToken = (UUID(), speed)
+    }
+
+    private func startSleepTimer(minutes: Int) {
+        LegaHaptic.impact(.medium)
+        sleepTimerMinutes = minutes
+        sleepTimerSecondsRemaining = minutes * 60
+        sleepTimerActive = true
+    }
+
+    private func stopSleepTimer() {
+        sleepTimerActive = false
+        sleepTimerSecondsRemaining = 0
     }
 
     private func presetWebButton(title: String, url: String, icon: String) -> some View {
@@ -969,7 +1119,7 @@ struct SafeBrowserSheet: View {
                     .font(.system(size: 11, weight: .semibold))
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.vertical, 5)
             .background(Lega.surface2, in: Capsule())
             .foregroundStyle(Lega.fg)
         }
@@ -988,13 +1138,18 @@ struct SafeBrowserSheet: View {
     }
 }
 
-// MARK: - Shielded WKWebView with Full YouTube & YouTube Music Engine
+// MARK: - Shielded WKWebView with Full YouTube Premium Engine
 
 struct ShieldedWebView: UIViewRepresentable {
     @Binding var urlString: String
     @Binding var isLoading: Bool
     @Binding var canGoBack: Bool
     @Binding var canGoForward: Bool
+    var triggerPiPToken: UUID = UUID()
+    var speedCommand: (UUID, Double) = (UUID(), 1.0)
+    var audioOnlyCommand: (UUID, Bool) = (UUID(), false)
+    var pauseCommand: UUID = UUID()
+
     let onBlocked: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -1002,8 +1157,8 @@ struct ShieldedWebView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        // Activate background audio playback
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+        // Activate background audio playback & AirPlay
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.allowAirPlay, .mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
 
         let config = WKWebViewConfiguration()
@@ -1011,15 +1166,16 @@ struct ShieldedWebView: UIViewRepresentable {
         pref.allowsContentJavaScript = true
         config.defaultWebpagePreferences = pref
         config.allowsInlineMediaPlayback = true
+        config.allowsPictureInPictureMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 
-        // Injected YouTube & YouTube Music Ad-Block & Background Playback Script
+        // Injected YouTube Premium Zero-Ad, PiP & Background Playback Script
         let userContentController = WKUserContentController()
         let scriptSource = """
         (function() {
+            // 1. YouTube & YT Music Auto-Skip Zero Ad Engine
             function skipAds() {
-                // 1. YouTube Video Ad Skip
-                var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
+                var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, .videoAdUiSkipButton');
                 if (skipBtn) { skipBtn.click(); }
 
                 var adInterrupt = document.querySelector('.ad-showing, .ad-interrupting');
@@ -1031,25 +1187,29 @@ struct ShieldedWebView: UIViewRepresentable {
                     }
                 }
 
-                // 2. Hide Video & Search Ads
-                var banners = document.querySelectorAll('ytd-promoted-sparkles-web-renderer, ytd-display-ad-renderer, #player-ads, .ytp-ad-overlay-container, ytd-ad-slot-renderer, ytmusic-promoted-sparkles-web-renderer');
+                // Remove Promo & Sponsor Overlays
+                var banners = document.querySelectorAll('ytd-promoted-sparkles-web-renderer, ytd-display-ad-renderer, #player-ads, .ytp-ad-overlay-container, ytd-ad-slot-renderer, ytmusic-promoted-sparkles-web-renderer, ytd-banner-promo-renderer, ytd-statement-banner-renderer');
                 for (var i = 0; i < banners.length; i++) {
                     banners[i].style.display = 'none';
                 }
 
-                // 3. YouTube Music Audio Ad & Dismiss dialogs
+                // YT Music Audio Ad & Dismiss dialogs
                 if (location.hostname.includes('music.youtube.com')) {
                     var dismissBtn = document.querySelector('ytmusic-you-there-renderer paper-button, .ytmusic-popup-container button');
                     if (dismissBtn) { dismissBtn.click(); }
                 }
 
-                // 4. Dismiss "Video paused. Continue watching?"
+                // Auto Dismiss "Video paused. Continue watching?"
                 var confirmBtn = document.querySelector('yt-confirm-dialog-renderer #confirm-button');
                 if (confirmBtn) { confirmBtn.click(); }
-            }
-            setInterval(skipAds, 350);
 
-            // 5. Prevent Background Audio Pause on lockscreen
+                // Auto Dismiss "Try YouTube Premium" popups
+                var premiumDialog = document.querySelector('ytd-mealbar-promo-renderer #dismiss-button, ytd-popup-container #dismiss-button');
+                if (premiumDialog) { premiumDialog.click(); }
+            }
+            setInterval(skipAds, 300);
+
+            // 2. Prevent Background Audio Pause on Lock Screen
             document.addEventListener('visibilitychange', function(e) {
                 e.stopImmediatePropagation();
             }, true);
@@ -1057,6 +1217,36 @@ struct ShieldedWebView: UIViewRepresentable {
                 Object.defineProperty(document, 'hidden', { value: false, writable: false });
                 Object.defineProperty(document, 'visibilityState', { value: 'visible', writable: false });
             } catch(e) {}
+
+            // 3. Global Control Handlers for Native App
+            window.triggerLegaPiP = function() {
+                var video = document.querySelector('video');
+                if (video) {
+                    if (video.webkitSetPresentationMode) {
+                        var mode = video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
+                        video.webkitSetPresentationMode(mode);
+                    } else if (video.requestPictureInPicture) {
+                        video.requestPictureInPicture();
+                    }
+                }
+            };
+
+            window.setLegaPlaybackSpeed = function(speed) {
+                var video = document.querySelector('video');
+                if (video) { video.playbackRate = speed; }
+            };
+
+            window.setLegaAudioOnlyMode = function(enabled) {
+                var video = document.querySelector('video');
+                if (video) {
+                    video.style.opacity = enabled ? '0.01' : '1.0';
+                }
+            };
+
+            window.pauseLegaPlayback = function() {
+                var video = document.querySelector('video');
+                if (video) { video.pause(); }
+            };
         })();
         """
         let userScript = WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
@@ -1073,13 +1263,47 @@ struct ShieldedWebView: UIViewRepresentable {
         return webView
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        // Trigger PiP
+        if context.coordinator.lastPiPToken != triggerPiPToken {
+            context.coordinator.lastPiPToken = triggerPiPToken
+            uiView.evaluateJavaScript("if (window.triggerLegaPiP) { window.triggerLegaPiP(); }", completionHandler: nil)
+        }
+
+        // Playback Speed
+        if context.coordinator.lastSpeedToken != speedCommand.0 {
+            context.coordinator.lastSpeedToken = speedCommand.0
+            let speed = speedCommand.1
+            uiView.evaluateJavaScript("if (window.setLegaPlaybackSpeed) { window.setLegaPlaybackSpeed(\(speed)); }", completionHandler: nil)
+        }
+
+        // Audio Only Mode
+        if context.coordinator.lastAudioToken != audioOnlyCommand.0 {
+            context.coordinator.lastAudioToken = audioOnlyCommand.0
+            let enabled = audioOnlyCommand.1
+            uiView.evaluateJavaScript("if (window.setLegaAudioOnlyMode) { window.setLegaAudioOnlyMode(\(enabled ? "true" : "false")); }", completionHandler: nil)
+        }
+
+        // Pause command
+        if context.coordinator.lastPauseToken != pauseCommand {
+            context.coordinator.lastPauseToken = pauseCommand
+            uiView.evaluateJavaScript("if (window.pauseLegaPlayback) { window.pauseLegaPlayback(); }", completionHandler: nil)
+        }
+    }
 
     class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let parent: ShieldedWebView
+        var lastPiPToken: UUID = UUID()
+        var lastSpeedToken: UUID = UUID()
+        var lastAudioToken: UUID = UUID()
+        var lastPauseToken: UUID = UUID()
 
         init(_ parent: ShieldedWebView) {
             self.parent = parent
+            self.lastPiPToken = parent.triggerPiPToken
+            self.lastSpeedToken = parent.speedCommand.0
+            self.lastAudioToken = parent.audioOnlyCommand.0
+            self.lastPauseToken = parent.pauseCommand
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
