@@ -140,6 +140,7 @@ struct HomeView: View {
                         quickActionsRow
 
                         controls
+                            .padding(.vertical, 4)
 
                         if let insight = topRecommendation {
                             InsightCard(

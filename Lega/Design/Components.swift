@@ -6,22 +6,30 @@ struct LegaScreen<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ZStack {
-            Lega.bg.ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                Lega.bg.ignoresSafeArea()
 
-            if wallpaper.isCustomMode, let image = wallpaper.customImage {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: CGFloat(wallpaper.blurRadius))
-                    .ignoresSafeArea()
+                if wallpaper.isCustomMode, let image = wallpaper.customImage {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                        .blur(radius: CGFloat(wallpaper.blurRadius))
+                        .ignoresSafeArea()
 
-                // Scrim overlay for readability
-                Lega.bg.opacity(wallpaper.scrimOpacity)
-                    .ignoresSafeArea()
+                    // Scrim overlay for readability
+                    Lega.bg.opacity(wallpaper.scrimOpacity)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .ignoresSafeArea()
+                }
+
+                content
+                    .frame(width: geo.size.width, height: geo.size.height)
             }
-
-            content
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
     }
 }
@@ -218,50 +226,46 @@ struct SparklineView: View {
     
     var body: some View {
         if points.count >= 2 {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Riwayat Pembersihan")
-                        .font(Lega.label().weight(.medium))
-                        .foregroundStyle(Lega.fgMuted)
-                    Spacer()
-                    if let first = points.first, let last = points.last {
-                        let diff = last - first
-                        Text(diff <= 0 ? "Membaik" : "Meningkat")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(diff <= 0 ? Lega.success : Lega.warning)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background((diff <= 0 ? Lega.success : Lega.warning).opacity(0.15), in: Capsule())
-                    }
-                }
-                
-                GeometryReader { geo in
-                    let maxVal = Double(max(points.max() ?? 1, 1))
-                    let minVal = Double(max(points.min() ?? 0, 0))
-                    let range = max(maxVal - minVal, 1.0)
-                    
-                    Path { path in
-                        for (i, p) in points.enumerated() {
-                            let x = (geo.size.width / CGFloat(points.count - 1)) * CGFloat(i)
-                            let normalizedY = CGFloat((Double(p) - minVal) / range)
-                            let y = geo.size.height - (normalizedY * (geo.size.height - 8)) - 4
-                            if i == 0 {
-                                path.move(to: CGPoint(x: x, y: y))
-                            } else {
-                                path.addLine(to: CGPoint(x: x, y: y))
-                            }
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Riwayat Pembersihan")
+                            .font(Lega.label().weight(.medium))
+                            .foregroundStyle(Lega.fgMuted)
+                        Spacer()
+                        if let first = points.first, let last = points.last {
+                            let diff = last - first
+                            Text(diff <= 0 ? "Membaik" : "Meningkat")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(diff <= 0 ? Lega.success : Lega.warning)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background((diff <= 0 ? Lega.success : Lega.warning).opacity(0.15), in: Capsule())
                         }
                     }
-                    .stroke(Lega.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    
+                    GeometryReader { geo in
+                        let maxVal = Double(max(points.max() ?? 1, 1))
+                        let minVal = Double(max(points.min() ?? 0, 0))
+                        let range = max(maxVal - minVal, 1.0)
+                        
+                        Path { path in
+                            for (i, p) in points.enumerated() {
+                                let x = (geo.size.width / CGFloat(points.count - 1)) * CGFloat(i)
+                                let normalizedY = CGFloat((Double(p) - minVal) / range)
+                                let y = geo.size.height - (normalizedY * (geo.size.height - 8)) - 4
+                                if i == 0 {
+                                    path.move(to: CGPoint(x: x, y: y))
+                                } else {
+                                    path.addLine(to: CGPoint(x: x, y: y))
+                                }
+                            }
+                        }
+                        .stroke(Lega.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    }
+                    .frame(height: 36)
                 }
-                .frame(height: 36)
             }
-            .padding(14)
-            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
-            .overlay(
-                RoundedRectangle(cornerRadius: Lega.radiusSmall)
-                    .stroke(Lega.line, lineWidth: 1)
-            )
         }
     }
 }
