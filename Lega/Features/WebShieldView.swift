@@ -5,6 +5,7 @@ import AVFoundation
 struct WebShieldView: View {
     @ObservedObject private var shield = WebShieldService.shared
     @State private var showSafeBrowser = false
+    @State private var showBlacklistManager = false
     @State private var testURLInput: String = ""
     @State private var testResult: String?
     @State private var testIsBlocked: Bool = false
@@ -22,13 +23,16 @@ struct WebShieldView: View {
                     // Feature toggles
                     togglesCard
 
-                    // System-wide DNS Profile Install Card (Multi-Browser Safari, Chrome, Brave)
+                    // System-wide DNS Profile Install Card with Status Check
                     dnsProfileCard
 
-                    // Live Interactive URL Tester / Simulator
+                    // Manage Blacklist Card (Search, Filter, Delete, Whitelist)
+                    manageBlacklistCard
+
+                    // Live Interactive URL Tester
                     urlTesterCard
 
-                    // Safe Web Browser test launcher
+                    // Safe Web Browser launcher
                     safeBrowserCard
 
                     // Recent real block logs
@@ -38,13 +42,18 @@ struct WebShieldView: View {
                 }
                 .padding(.horizontal, Lega.gutter)
                 .padding(.top, 16)
-                .padding(.bottom, 120) // 120pt bottom clearance for floating tab
+                .padding(.bottom, 120)
             }
         }
         .navigationTitle("Lega Web Shield")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSafeBrowser) {
             SafeBrowserSheet()
+        }
+        .sheet(isPresented: $showBlacklistManager) {
+            NavigationStack {
+                BlacklistManagerView()
+            }
         }
     }
 
@@ -73,7 +82,7 @@ struct WebShieldView: View {
                     Text(shield.isShieldActive ? "Perlindungan Aktif" : "Perlindungan Nonaktif")
                         .font(Lega.display(.title2))
                         .foregroundStyle(Lega.fg)
-                    Text(shield.isShieldActive ? "Melindungi Safari, Chrome, Brave & aplikasi iOS" : "Aktifkan untuk memblokir pintasan otomatis & judol")
+                    Text(shield.isShieldActive ? "Melindungi Safari, Chrome, Brave, YouTube & semua aplikasi" : "Aktifkan untuk memblokir pintasan otomatis & judol")
                         .font(Lega.label())
                         .foregroundStyle(Lega.fgMuted)
                 }
@@ -83,33 +92,34 @@ struct WebShieldView: View {
                     .tint(Lega.accent)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
         }
     }
 
     private var metricsStatsGrid: some View {
         HStack(spacing: 10) {
-            statMetric(title: "Iklan", value: "\(shield.totalBlockedCount)", icon: "nosign")
-            statMetric(title: "Judol/Scam", value: "\(shield.judolBlockedCount)", icon: "exclamationmark.shield.fill")
-            statMetric(title: "Redirect", value: "\(shield.redirectsBlockedCount)", icon: "arrow.triangle.branch")
+            metricCard(title: "Iklan", count: shield.totalBlockedCount - shield.judolBlockedCount - shield.redirectsBlockedCount, icon: "nosign")
+            metricCard(title: "Judol/Slot", count: shield.judolBlockedCount, icon: "exclamationmark.shield")
+            metricCard(title: "Redirect", count: shield.redirectsBlockedCount, icon: "arrow.triangle.branch")
         }
     }
 
-    private func statMetric(title: String, value: String, icon: String) -> some View {
+    private func metricCard(title: String, count: Int, icon: String) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: icon)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Lega.accent)
-                Text(value)
-                    .font(Lega.display(.title3))
+
+                Text("\(max(count, 0))")
+                    .font(Lega.display(.title2))
                     .foregroundStyle(Lega.fg)
+                    .contentTransition(.numericText())
+
                 Text(title)
                     .font(.caption2)
                     .foregroundStyle(Lega.fgMuted)
-                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -170,9 +180,9 @@ struct WebShieldView: View {
 
                 Toggle(isOn: $shield.blockYouTubeAds) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Blokir Iklan Video YouTube")
+                        Text("Blokir Iklan YouTube & YouTube Music")
                             .font(Lega.body())
-                        Text("Lewati otomatis iklan video dan hilangkan banner sponsor")
+                        Text("Lewati otomatis iklan video/audio dan hilangkan banner sponsor")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -185,7 +195,7 @@ struct WebShieldView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Putar YouTube di Latar Belakang")
                             .font(Lega.body())
-                        Text("Audio tetap menyala saat layar terkunci atau buka aplikasi lain")
+                        Text("Musik tetap menyala saat layar terkunci atau buka aplikasi lain")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -195,6 +205,8 @@ struct WebShieldView: View {
         }
     }
 
+    // MARK: - DNS Profile Card with Verification & Dynamic Button
+
     private var dnsProfileCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
@@ -203,35 +215,97 @@ struct WebShieldView: View {
                         .font(.title2)
                         .foregroundStyle(Lega.accent)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Proteksi Multi-Browser (Chrome, Brave, Safari)")
-                            .font(Lega.body(.headline))
-                        Text("Enkripsi DNS DoH di level iOS untuk semua aplikasi")
+                        HStack(spacing: 6) {
+                            Text("Proteksi DNS Sistem (Multi-Browser)")
+                                .font(Lega.body(.headline))
+                            Spacer()
+                            dnsStatusBadge
+                        }
+                        Text("Enkripsi DNS DoH di level iOS untuk Safari, Chrome, Brave & semua aplikasi")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
                 }
 
-                // 3-step visual instruction
                 VStack(alignment: .leading, spacing: 8) {
-                    guideStep(number: "1", text: "Tekan tombol 'Pasang Profil' di bawah (Safari akan meminta izin unduh)")
+                    guideStep(number: "1", text: "Tekan tombol 'Pasang / Perbarui Profil' (Safari akan meminta izin unduh)")
                     guideStep(number: "2", text: "Buka Pengaturan iPhone > ketuk 'Profil Diunduh'")
                     guideStep(number: "3", text: "Ketuk 'Pasang'. Selesai! Chrome, Brave, Safari terlindungi 100%")
                 }
                 .padding(10)
                 .background(Lega.surface2.opacity(0.5), in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
 
-                Button {
-                    LegaHaptic.impact(.medium)
-                    shield.startProfileServerAndOpenInSafari()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.down.doc.fill")
-                        Text("Pasang Profil DNS Shield Sekarang")
+                // Dynamic Action Button depending on status
+                if shield.dnsStatus == .installed {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(Lega.success)
+                        Text("Profil DNS Shield Aktif Terpasang")
                             .font(Lega.body(.subheadline).weight(.semibold))
+                            .foregroundStyle(Lega.success)
+                        Spacer()
+                        Button("Perbarui") {
+                            shield.startProfileServerAndOpenInSafari()
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Lega.accent)
                     }
+                    .padding(12)
                     .frame(maxWidth: .infinity)
+                    .background(Lega.surface2, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                    .overlay(RoundedRectangle(cornerRadius: Lega.radiusSmall).stroke(Lega.success.opacity(0.3), lineWidth: 1))
+                } else if shield.dnsStatus == .updateAvailable {
+                    Button {
+                        LegaHaptic.impact(.medium)
+                        shield.startProfileServerAndOpenInSafari()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                            Text("Perbarui Profil DNS Shield (v\(shield.currentProfileVersion).0)")
+                                .font(Lega.body(.subheadline).weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                } else {
+                    Button {
+                        LegaHaptic.impact(.medium)
+                        shield.startProfileServerAndOpenInSafari()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.down.doc.fill")
+                            Text("Pasang Profil DNS Shield Sekarang")
+                                .font(Lega.body(.subheadline).weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
                 }
-                .buttonStyle(PrimaryButtonStyle())
+            }
+        }
+    }
+
+    private var dnsStatusBadge: some View {
+        Group {
+            switch shield.dnsStatus {
+            case .installed:
+                Text("Aktif Terpasang")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Lega.success)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Lega.success.opacity(0.15), in: Capsule())
+            case .updateAvailable:
+                Text("Pembaruan Tersedia")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Lega.warning)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Lega.warning.opacity(0.15), in: Capsule())
+            case .notInstalled:
+                Text("Belum Terpasang")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Lega.fgMuted)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Lega.surface2, in: Capsule())
             }
         }
     }
@@ -248,6 +322,50 @@ struct WebShieldView: View {
                 .foregroundStyle(Lega.fg)
         }
     }
+
+    // MARK: - Manage Blacklist Card
+
+    private var manageBlacklistCard: some View {
+        Button(action: {
+            LegaHaptic.impact(.light)
+            showBlacklistManager = true
+        }) {
+            Card {
+                HStack(spacing: 14) {
+                    Image(systemName: "list.bullet.rectangle.portrait.fill")
+                        .font(.title2)
+                        .foregroundStyle(Lega.accent)
+                        .frame(width: 32)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("Daftar Aturan Blacklist")
+                                .font(Lega.body(.headline))
+                                .foregroundStyle(Lega.fg)
+                            Text("\(shield.rules.count) aturan")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Lega.onAccent)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Lega.accent, in: Capsule())
+                        }
+                        Text("Cari, filter kategori, hapus aturan atau whitelist agar bebas salah blokir")
+                            .font(.caption2)
+                            .foregroundStyle(Lega.fgMuted)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Lega.fgMuted)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - URL Tester Card
 
     private var urlTesterCard: some View {
         Card {
@@ -285,44 +403,42 @@ struct WebShieldView: View {
                     presetButton(title: "Iklan Tracker", url: "https://pagead2.googlesyndication.com/ads/")
                 }
 
-                if let res = testResult {
+                if let result = testResult {
                     HStack(spacing: 8) {
-                        Image(systemName: testIsBlocked ? "xmark.shield.fill" : "checkmark.shield.fill")
+                        Image(systemName: testIsBlocked ? "xmark.circle.fill" : "checkmark.circle.fill")
                             .foregroundStyle(testIsBlocked ? Lega.danger : Lega.success)
-                        Text(res)
+                        Text(result)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(testIsBlocked ? Lega.danger : Lega.success)
                     }
-                    .padding(8)
+                    .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        (testIsBlocked ? Lega.danger : Lega.success).opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: Lega.radiusSmall)
-                    )
+                    .background((testIsBlocked ? Lega.danger : Lega.success).opacity(0.12), in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                    .transition(.scale.combined(with: .opacity))
                 }
             }
         }
     }
 
     private func presetButton(title: String, url: String) -> some View {
-        Button {
+        Button(title) {
             testURLInput = url
             runTest(urlText: url)
-        } label: {
-            Text(title)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Lega.fg)
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(Lega.surface2, in: Capsule())
         }
+        .font(.caption2.weight(.medium))
+        .foregroundStyle(Lega.fg)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Lega.surface2, in: Capsule())
     }
 
     private func runTest(urlText: String) {
-        guard !urlText.isEmpty, let target = URL(string: urlText.contains("://") ? urlText : "https://\(urlText)") else {
+        guard let target = URL(string: urlText.hasPrefix("http") ? urlText : "https://" + urlText) else {
             testResult = "Format URL tidak valid."
             testIsBlocked = false
             return
         }
+
         let check = shield.shouldBlockURL(target)
         if check.blocked {
             testIsBlocked = true
@@ -330,73 +446,84 @@ struct WebShieldView: View {
             LegaHaptic.warning()
         } else {
             testIsBlocked = false
-            testResult = "LOLOS: Domain aman atau tidak masuk blacklist."
+            testResult = "AMAN: URL diizinkan lewat"
             LegaHaptic.success()
         }
     }
 
+    // MARK: - Safe Web Browser Card
+
     private var safeBrowserCard: some View {
         Card {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Image(systemName: "safari.fill")
-                    .font(.title2)
+                    .font(.title)
                     .foregroundStyle(Lega.accent)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text("Peramban Aman Lega (In-App)")
-                        .font(Lega.body(.subheadline).weight(.semibold))
-                    Text("Jelajahi situs streaming tanpa gangguan pop-up atau tab judol")
+                        .font(Lega.body(.headline))
+                        .foregroundStyle(Lega.fg)
+                    Text("Nonton streaming & YouTube tanpa popup judol dan iklan")
                         .font(.caption2)
                         .foregroundStyle(Lega.fgMuted)
                 }
 
                 Spacer()
 
-                Button {
+                Button("Buka") {
+                    LegaHaptic.impact(.medium)
                     showSafeBrowser = true
-                } label: {
-                    Text("Buka")
-                        .font(Lega.label().weight(.bold))
-                        .foregroundStyle(Lega.onAccent)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Lega.accent, in: Capsule())
                 }
+                .font(Lega.label().weight(.bold))
+                .foregroundStyle(Lega.onAccent)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Lega.accent, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
             }
         }
     }
 
+    // MARK: - Recent Real Block Events
+
     private var recentBlockEventsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Aktivitas Pemblokiran Terkini")
-                    .font(Lega.body(.headline))
+                    .font(Lega.label().weight(.bold))
+                    .foregroundStyle(Lega.fg)
                 Spacer()
                 Button("Reset") {
                     shield.resetStats()
                 }
-                .font(.caption.weight(.bold))
+                .font(.caption)
                 .foregroundStyle(Lega.fgMuted)
             }
 
-            ForEach(shield.recentEvents.prefix(5)) { ev in
+            ForEach(shield.recentEvents.prefix(6)) { event in
                 Card {
-                    HStack(spacing: 10) {
-                        Image(systemName: "nosign")
-                            .font(.caption.weight(.bold))
+                    HStack(spacing: 12) {
+                        Image(systemName: "shield.slash.fill")
                             .foregroundStyle(Lega.danger)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(ev.domain)
-                                .font(.caption.weight(.semibold))
+                            .font(.caption)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(event.domain)
+                                .font(Lega.body(.subheadline))
+                                .foregroundStyle(Lega.fg)
                                 .lineLimit(1)
-                            Text(ev.category)
+                            Text(event.category)
                                 .font(.caption2)
                                 .foregroundStyle(Lega.fgMuted)
                         }
+
                         Spacer()
+
                         Text("Diblokir")
-                            .font(.system(size: 9, weight: .heavy))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(Lega.danger)
-                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
                             .background(Lega.danger.opacity(0.15), in: Capsule())
                     }
                 }
@@ -405,66 +532,332 @@ struct WebShieldView: View {
     }
 }
 
-// MARK: - Safe Browser Sheet with WKWebView
+// MARK: - BlacklistManagerView (Search, Filter, Delete, Whitelist, Add Custom)
 
-struct SafeBrowserSheet: View {
+struct BlacklistManagerView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var urlString = "https://duckduckgo.com"
-    @State private var canGoBack = false
-    @State private var canGoForward = false
-    @State private var isLoading = false
-    @State private var blockedToast: String?
+    @ObservedObject private var shield = WebShieldService.shared
+    @State private var searchText: String = ""
+    @State private var selectedCategory: BlacklistCategory = .all
+    @State private var showAddCustomSheet: Bool = false
+    @State private var showWhitelistSheet: Bool = false
+
+    @State private var newDomainInput: String = ""
+    @State private var newCategoryInput: BlacklistCategory = .ads
+
+    private var filteredRules: [BlacklistRuleItem] {
+        shield.rules.filter { rule in
+            let matchesCategory = selectedCategory == .all || rule.category == selectedCategory
+            let matchesSearch = searchText.isEmpty || rule.domain.localizedCaseInsensitiveContains(searchText)
+            return matchesCategory && matchesSearch
+        }
+    }
 
     var body: some View {
-        NavigationStack {
-            LegaScreen {
-                VStack(spacing: 0) {
-                    // Browser URL bar
-                    HStack(spacing: 8) {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .foregroundStyle(Lega.accent)
-                        TextField("Cari atau masukkan web...", text: $urlString)
-                            .textFieldStyle(.plain)
-                            .font(.caption)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
-                    .padding(.horizontal, Lega.gutter)
-                    .padding(.vertical, 8)
+        LegaScreen {
+            VStack(spacing: 0) {
+                // Search Bar
+                searchHeader
 
-                    if let toast = blockedToast {
-                        Text(toast)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Lega.danger)
-                            .padding(.horizontal, 12).padding(.vertical, 4)
-                            .background(Lega.danger.opacity(0.12), in: Capsule())
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                            .padding(.bottom, 4)
-                    }
+                // Category Filter Pills
+                categoryFilterBar
 
-                    // WebView Representable
-                    ShieldedWebView(
-                        urlString: $urlString,
-                        isLoading: $isLoading,
-                        canGoBack: $canGoBack,
-                        canGoForward: $canGoForward,
-                        onBlocked: { reason in
-                            blockedToast = "Dicegah: \(reason)"
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                                blockedToast = nil
-                            }
-                        }
+                // Content list
+                if filteredRules.isEmpty {
+                    Spacer()
+                    EmptyState(
+                        symbol: "line.3.horizontal.decrease.circle",
+                        title: "Tidak Ada Aturan",
+                        message: "Tidak ditemukan aturan yang cocok dengan kata kunci pencarian Anda."
                     )
+                    Spacer()
+                } else {
+                    List {
+                        ForEach(filteredRules) { rule in
+                            ruleRow(rule)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 4, leading: Lega.gutter, bottom: 4, trailing: Lega.gutter))
+                        }
+                        .onDelete(perform: deleteRules)
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("Peramban Aman")
+        }
+        .navigationTitle("Kelola Blacklist")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Tutup") { dismiss() }
+                    .font(Lega.body())
+                    .foregroundStyle(Lega.accent)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 12) {
+                    Button(action: {
+                        shield.syncRemoteBlocklists()
+                    }) {
+                        if shield.isSyncing {
+                            ProgressView().tint(Lega.accent)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .foregroundStyle(Lega.accent)
+                        }
+                    }
+                    .disabled(shield.isSyncing)
+
+                    Button(action: {
+                        newDomainInput = ""
+                        showAddCustomSheet = true
+                    }) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Lega.accent)
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showAddCustomSheet) {
+            addCustomRuleSheet
+        }
+        .sheet(isPresented: $showWhitelistSheet) {
+            whitelistManagerSheet
+        }
+    }
+
+    private var searchHeader: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Lega.fgMuted)
+                TextField("Cari domain atau keyword...", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                if !searchText.isEmpty {
+                    Button(action: { searchText = "" }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Lega.fgMuted)
+                    }
+                }
+            }
+            .padding(10)
+            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+
+            Button(action: { showWhitelistSheet = true }) {
+                Image(systemName: "checkmark.shield.fill")
+                    .font(.title3)
+                    .foregroundStyle(Lega.success)
+                    .padding(8)
+                    .background(Lega.surface, in: Circle())
+            }
+            .accessibilityLabel("Daftar Whitelist")
+        }
+        .padding(.horizontal, Lega.gutter)
+        .padding(.top, 10)
+    }
+
+    private var categoryFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(BlacklistCategory.allCases) { cat in
+                    Button(action: {
+                        LegaHaptic.impact(.light)
+                        selectedCategory = cat
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: cat.symbol)
+                                .font(.caption2)
+                            Text(cat.rawValue)
+                                .font(.caption.weight(.semibold))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            selectedCategory == cat ? AnyShapeStyle(Lega.accent) : AnyShapeStyle(Lega.surface),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(selectedCategory == cat ? Lega.onAccent : Lega.fg)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, Lega.gutter)
+            .padding(.vertical, 10)
+        }
+    }
+
+    private func ruleRow(_ rule: BlacklistRuleItem) -> some View {
+        Card {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(rule.domain)
+                        .font(Lega.body(.subheadline).weight(.semibold))
+                        .foregroundStyle(rule.isEnabled ? Lega.fg : Lega.fgMuted)
+                        .lineLimit(1)
+
+                    HStack(spacing: 8) {
+                        Text(rule.category.rawValue)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(categoryColor(rule.category))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(categoryColor(rule.category).opacity(0.15), in: Capsule())
+
+                        if rule.hitCount > 0 {
+                            Text("\(rule.hitCount)x diblokir")
+                                .font(.caption2)
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                // Whitelist action (Avoid false positive)
+                Button(action: {
+                    shield.addToWhitelist(domain: rule.domain)
+                }) {
+                    Image(systemName: "hand.thumbsup.fill")
+                        .font(.caption)
+                        .foregroundStyle(Lega.success)
+                        .padding(6)
+                        .background(Lega.success.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Tambahkan ke daftar aman (Whitelist)")
+
+                // Enable/Disable switch
+                Toggle("", isOn: Binding(
+                    get: { rule.isEnabled },
+                    set: { _ in shield.toggleRule(id: rule.id) }
+                ))
+                .labelsHidden()
+                .tint(Lega.accent)
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive) {
+                shield.deleteRule(id: rule.id)
+            } label: {
+                Label("Hapus", systemImage: "trash.fill")
+            }
+        }
+    }
+
+    private func deleteRules(at offsets: IndexSet) {
+        for idx in offsets {
+            let item = filteredRules[idx]
+            shield.deleteRule(id: item.id)
+        }
+    }
+
+    private func categoryColor(_ category: BlacklistCategory) -> Color {
+        switch category {
+        case .all: return Lega.fg
+        case .ads: return Color.orange
+        case .judol: return Lega.danger
+        case .redirect: return Color.purple
+        case .tracker: return Color.blue
+        case .youtube: return Color.red
+        case .custom: return Lega.accent
+        }
+    }
+
+    // MARK: - Add Custom Rule Sheet
+
+    private var addCustomRuleSheet: some View {
+        NavigationStack {
+            LegaScreen {
+                VStack(spacing: 16) {
+                    Text("Tambahkan Domain ke Blacklist")
+                        .font(Lega.display(.title3))
+                        .foregroundStyle(Lega.fg)
+                        .padding(.top, 10)
+
+                    TextField("Domain (contoh: iklan-jelek.com)", text: $newDomainInput)
+                        .textFieldStyle(.plain)
+                        .padding(12)
+                        .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+
+                    Picker("Kategori", selection: $newCategoryInput) {
+                        ForEach(BlacklistCategory.allCases.filter { $0 != .all }) { cat in
+                            Text(cat.rawValue).tag(cat)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Spacer()
+
+                    Button("Simpan Aturan") {
+                        shield.addRule(domain: newDomainInput, category: newCategoryInput)
+                        showAddCustomSheet = false
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(newDomainInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(Lega.gutter)
+            }
+            .navigationTitle("Aturan Kustom")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Tutup") { dismiss() }
+                    Button("Batal") { showAddCustomSheet = false }
+                        .foregroundStyle(Lega.accent)
+                }
+            }
+        }
+    }
+
+    // MARK: - Whitelist Manager Sheet
+
+    private var whitelistManagerSheet: some View {
+        NavigationStack {
+            LegaScreen {
+                if shield.whitelist.isEmpty {
+                    EmptyState(
+                        symbol: "checkmark.shield",
+                        title: "Belum Ada Whitelist",
+                        message: "Domain yang Anda kecualikan dari blokir akan tampil di sini untuk menghindari salah blokir."
+                    )
+                } else {
+                    List {
+                        ForEach(Array(shield.whitelist).sorted(), id: \.self) { domain in
+                            Card {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(domain)
+                                            .font(Lega.body(.subheadline).weight(.semibold))
+                                            .foregroundStyle(Lega.fg)
+                                        Text("Diizinkan (Tidak Pernah Diblokir)")
+                                            .font(.caption2)
+                                            .foregroundStyle(Lega.success)
+                                    }
+                                    Spacer()
+                                    Button("Hapus") {
+                                        shield.removeFromWhitelist(domain: domain)
+                                    }
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Lega.danger)
+                                }
+                            }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .navigationTitle("Daftar Whitelist (Aman)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Selesai") { showWhitelistSheet = false }
                         .foregroundStyle(Lega.accent)
                 }
             }
@@ -472,7 +865,130 @@ struct SafeBrowserSheet: View {
     }
 }
 
-// MARK: - Shielded WKWebView Implementation
+// MARK: - Safe Web Browser Sheet with Full YouTube & YouTube Music Support
+
+struct SafeBrowserSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var currentURL: String = "https://youtube.com"
+    @State private var addressBarInput: String = "https://youtube.com"
+    @State private var isLoading = false
+    @State private var canGoBack = false
+    @State private var canGoForward = false
+    @State private var blockedCount = 0
+    @State private var lastBlockedReason: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                // Top control bar
+                HStack(spacing: 8) {
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(Lega.fg)
+                    }
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "lock.fill")
+                            .font(.caption2)
+                            .foregroundStyle(Lega.success)
+
+                        TextField("Ketik web atau cari...", text: $addressBarInput)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .autocapitalization(.none)
+                            .disableAutocorrection(true)
+                            .onSubmit {
+                                navigateTo(addressBarInput)
+                            }
+
+                        if isLoading {
+                            ProgressView().scaleEffect(0.7)
+                        }
+                    }
+                    .padding(8)
+                    .background(Lega.surface2, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+
+                    Button("Buka") {
+                        navigateTo(addressBarInput)
+                    }
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Lega.accent)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Lega.surface)
+
+                // Quick presets (YouTube, YouTube Music, Streaming)
+                HStack(spacing: 8) {
+                    presetWebButton(title: "YouTube", url: "https://m.youtube.com", icon: "play.rectangle.fill")
+                    presetWebButton(title: "YT Music", url: "https://music.youtube.com", icon: "music.note")
+                    presetWebButton(title: "Streaming", url: "https://google.com", icon: "magnifyingglass")
+
+                    Spacer()
+
+                    if blockedCount > 0 {
+                        Text("\(blockedCount) iklan/pop-up ditepis")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Lega.danger)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Lega.danger.opacity(0.15), in: Capsule())
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Lega.surface.opacity(0.85))
+
+                // The shielded webview
+                ShieldedWebView(
+                    urlString: $currentURL,
+                    isLoading: $isLoading,
+                    canGoBack: $canGoBack,
+                    canGoForward: $canGoForward
+                ) { reason in
+                    blockedCount += 1
+                    lastBlockedReason = reason
+                    LegaHaptic.warning()
+                }
+            }
+            .background(Lega.bg)
+            .navigationBarHidden(true)
+        }
+    }
+
+    private func presetWebButton(title: String, url: String, icon: String) -> some View {
+        Button(action: {
+            addressBarInput = url
+            navigateTo(url)
+        }) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 9))
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Lega.surface2, in: Capsule())
+            .foregroundStyle(Lega.fg)
+        }
+    }
+
+    private func navigateTo(_ text: String) {
+        var str = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !str.hasPrefix("http://") && !str.hasPrefix("https://") {
+            if str.contains(".") && !str.contains(" ") {
+                str = "https://" + str
+            } else {
+                str = "https://www.google.com/search?q=" + (str.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? str)
+            }
+        }
+        currentURL = str
+    }
+}
+
+// MARK: - Shielded WKWebView with Full YouTube & YouTube Music Engine
 
 struct ShieldedWebView: UIViewRepresentable {
     @Binding var urlString: String
@@ -497,13 +1013,15 @@ struct ShieldedWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 
-        // Injected YouTube Ad-Block & Background Playback Script
+        // Injected YouTube & YouTube Music Ad-Block & Background Playback Script
         let userContentController = WKUserContentController()
         let scriptSource = """
         (function() {
             function skipAds() {
+                // 1. YouTube Video Ad Skip
                 var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
                 if (skipBtn) { skipBtn.click(); }
+
                 var adInterrupt = document.querySelector('.ad-showing, .ad-interrupting');
                 var video = document.querySelector('video');
                 if (video && adInterrupt) {
@@ -512,13 +1030,26 @@ struct ShieldedWebView: UIViewRepresentable {
                         video.currentTime = video.duration;
                     }
                 }
-                var banners = document.querySelectorAll('ytd-promoted-sparkles-web-renderer, ytd-display-ad-renderer, #player-ads, .ytp-ad-overlay-container, ytd-ad-slot-renderer');
+
+                // 2. Hide Video & Search Ads
+                var banners = document.querySelectorAll('ytd-promoted-sparkles-web-renderer, ytd-display-ad-renderer, #player-ads, .ytp-ad-overlay-container, ytd-ad-slot-renderer, ytmusic-promoted-sparkles-web-renderer');
                 for (var i = 0; i < banners.length; i++) {
                     banners[i].style.display = 'none';
                 }
-            }
-            setInterval(skipAds, 400);
 
+                // 3. YouTube Music Audio Ad & Dismiss dialogs
+                if (location.hostname.includes('music.youtube.com')) {
+                    var dismissBtn = document.querySelector('ytmusic-you-there-renderer paper-button, .ytmusic-popup-container button');
+                    if (dismissBtn) { dismissBtn.click(); }
+                }
+
+                // 4. Dismiss "Video paused. Continue watching?"
+                var confirmBtn = document.querySelector('yt-confirm-dialog-renderer #confirm-button');
+                if (confirmBtn) { confirmBtn.click(); }
+            }
+            setInterval(skipAds, 350);
+
+            // 5. Prevent Background Audio Pause on lockscreen
             document.addEventListener('visibilitychange', function(e) {
                 e.stopImmediatePropagation();
             }, true);
