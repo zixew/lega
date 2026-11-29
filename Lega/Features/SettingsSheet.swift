@@ -127,10 +127,10 @@ struct SettingsSheet: View {
                                     .foregroundStyle(Lega.fgMuted)
                             }
                             Picker("Batas", selection: $scanLimit) {
-                                Text("1000").tag(1000)
-                                Text("2000").tag(2000)
-                                Text("4000").tag(4000)
-                                Text("Tak Terbatas").tag(0)
+                                Text("1.000").tag(1000)
+                                Text("2.000").tag(2000)
+                                Text("4.000").tag(4000)
+                                Text("Semua").tag(0)
                             }
                             .pickerStyle(.segmented)
                             if scanLimit == 0 {
@@ -144,7 +144,23 @@ struct SettingsSheet: View {
                     }
 
                     // MARK: Kompresi
-                    Section("Kompresi") {
+                    Section("Fitur Ekstra") {
+                        NavigationLink {
+                            JunkCleanerView()
+                        } label: {
+                            Label("Pembersih Cache & Sampah", systemImage: "trash.fill")
+                                .foregroundStyle(Lega.fg)
+                        }
+                        .listRowBackground(Lega.surface)
+
+                        NavigationLink {
+                            WebShieldView()
+                        } label: {
+                            Label("Lega Web Shield (Anti-Iklan)", systemImage: "shield.checkered")
+                                .foregroundStyle(Lega.fg)
+                        }
+                        .listRowBackground(Lega.surface)
+
                         NavigationLink {
                             CompressSettingsDetailSheet()
                         } label: {
@@ -208,7 +224,7 @@ struct SettingsSheet: View {
                         HStack {
                             Text("Versi")
                             Spacer()
-                            Text("1.3.0")
+                            Text("1.4.0")
                                 .foregroundStyle(Lega.fgMuted)
                         }
                         .listRowBackground(Lega.surface)

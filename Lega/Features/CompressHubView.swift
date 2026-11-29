@@ -4,6 +4,11 @@ import UniformTypeIdentifiers
 
 // MARK: - Compression state per file
 
+struct CompressSheetPayload: Identifiable {
+    let id = UUID()
+    let items: [CompressTargetItem]
+}
+
 final class CompressJob: ObservableObject, Identifiable {
     let id: String
     let fileName: String
@@ -68,7 +73,6 @@ struct CompressHubView: View {
 
                 // Settings strip (preset cards)
                 presetsBar
-                    .padding(.horizontal, Lega.gutter)
                     .padding(.bottom, 12)
 
                 Divider().background(Lega.line)
@@ -144,15 +148,18 @@ struct CompressHubView: View {
     // MARK: Preset cards bar
 
     private var presetsBar: some View {
-        HStack(spacing: 8) {
-            ForEach(CompressQualityPreset.allCases) { p in
-                CompressPresetCard(
-                    preset: p,
-                    isSelected: settings.activePreset == p
-                ) {
-                    settings.preset = p.rawValue
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(CompressQualityPreset.allCases) { p in
+                    CompressPresetCard(
+                        preset: p,
+                        isSelected: settings.activePreset == p
+                    ) {
+                        settings.preset = p.rawValue
+                    }
                 }
             }
+            .padding(.horizontal, Lega.gutter)
         }
     }
 }
@@ -167,6 +174,7 @@ struct CompressPhotoTab: View {
     @State private var selectedIDs: Set<String> = []
     @State private var selectAll = false
     @State private var toast: String?
+    @State private var sheetPayload: CompressSheetPayload?
 
     private var pendingRows: [PhotoCompressRow] {
         rows.filter { r in
@@ -199,12 +207,25 @@ struct CompressPhotoTab: View {
                     }
                     .scrollContentBackground(.hidden)
                     .listStyle(.plain)
+                    .safeAreaInset(edge: .bottom) {
+                        Color.clear.frame(height: 70)
+                    }
                 }
             }
         }
         .task { load() }
         .onChange(of: settings.photoMinBytes) { _, _ in load() }
         .overlay(toastOverlay)
+        .sheet(item: $sheetPayload) { payload in
+            CompressOptionsSheet(items: payload.items) { config in
+                for item in payload.items {
+                    if let row = rows.first(where: { $0.id == item.id }) {
+                        compressSingle(row, config: config)
+                    }
+                }
+                selectedIDs.removeAll()
+            }
+        }
     }
 
     private func photoRow(_ row: PhotoCompressRow) -> some View {
@@ -261,7 +282,9 @@ struct CompressPhotoTab: View {
                 CompressRing(progress: 1, size: 40, failed: true)
             } else {
                 Button("Kompresi") {
-                    compressSingle(row)
+                    sheetPayload = CompressSheetPayload(items: [
+                        CompressTargetItem(id: row.id, name: "Foto (\(Format.bytes(row.bytes)))", bytes: row.bytes, itemType: .photo)
+                    ])
                 }
                 .buttonStyle(.bordered)
                 .tint(Lega.accent)
@@ -283,24 +306,27 @@ struct CompressPhotoTab: View {
         }
     }
 
-    private func compressSingle(_ row: PhotoCompressRow) {
+    private func compressSingle(_ row: PhotoCompressRow, config: CompressJobConfig? = nil) {
         let job = CompressJob(id: row.id, fileName: "", originalBytes: row.bytes)
         job.state = .running
         jobs[row.id] = job
         Task {
             do {
                 job.progress = 0.3
+                let quality = config?.quality ?? settings.effectivePhotoQuality
+                let maxDim = config?.maxDimension ?? settings.effectivePhotoMaxDim
+                let keepCopy = config?.keepCopy ?? settings.keepCopy
                 let result = try await MediaService.compressPhoto(
                     id: row.id,
-                    quality: settings.effectivePhotoQuality,
-                    maxDimension: settings.effectivePhotoMaxDim,
-                    keepCopy: settings.keepCopy
+                    quality: quality,
+                    maxDimension: maxDim,
+                    keepCopy: keepCopy
                 )
                 job.progress = 1.0
                 job.compressedBytes = result.compressed
                 job.state = .done
                 LegaHaptic.success()
-                rows.removeAll { $0.id == row.id && !settings.keepCopy }
+                rows.removeAll { $0.id == row.id && !keepCopy }
             } catch {
                 job.state = .failed(error.localizedDescription)
                 LegaHaptic.warning()
@@ -311,8 +337,8 @@ struct CompressPhotoTab: View {
     private func batchCompress() {
         let targets = rows.filter { selectedIDs.contains($0.id) && jobs[$0.id] == nil }
         guard !targets.isEmpty else { return }
-        for row in targets { compressSingle(row) }
-        selectedIDs.removeAll()
+        let items = targets.map { CompressTargetItem(id: $0.id, name: "Foto (\(Format.bytes($0.bytes)))", bytes: $0.bytes, itemType: .photo) }
+        sheetPayload = CompressSheetPayload(items: items)
     }
 
     private var toastOverlay: some View {
@@ -347,6 +373,7 @@ struct CompressVideoTab: View {
     @State private var loading = true
     @State private var jobs: [String: CompressJob] = [:]
     @State private var selectedIDs: Set<String> = []
+    @State private var sheetPayload: CompressSheetPayload?
 
     var body: some View {
         Group {
@@ -370,11 +397,24 @@ struct CompressVideoTab: View {
                     }
                     .scrollContentBackground(.hidden)
                     .listStyle(.plain)
+                    .safeAreaInset(edge: .bottom) {
+                        Color.clear.frame(height: 70)
+                    }
                 }
             }
         }
         .task { await load() }
         .onChange(of: settings.videoMinBytes) { _, _ in Task { await load() } }
+        .sheet(item: $sheetPayload) { payload in
+            CompressOptionsSheet(items: payload.items) { config in
+                for item in payload.items {
+                    if let row = rows.first(where: { $0.id == item.id }) {
+                        compressSingle(row)
+                    }
+                }
+                selectedIDs.removeAll()
+            }
+        }
     }
 
     private func videoRow(_ row: VideoRow) -> some View {
@@ -425,9 +465,13 @@ struct CompressVideoTab: View {
             } else if failed {
                 CompressRing(progress: 1, size: 40, failed: true)
             } else {
-                Button("Kompresi") { compressSingle(row) }
-                    .buttonStyle(.bordered)
-                    .tint(Lega.accent)
+                Button("Kompresi") {
+                    sheetPayload = CompressSheetPayload(items: [
+                        CompressTargetItem(id: row.id, name: "Video (\(Format.bytes(row.bytes)))", bytes: row.bytes, itemType: .video)
+                    ])
+                }
+                .buttonStyle(.bordered)
+                .tint(Lega.accent)
             }
         }
         .foregroundStyle(Lega.fg)
@@ -473,8 +517,9 @@ struct CompressVideoTab: View {
 
     private func batchCompress() {
         let targets = rows.filter { selectedIDs.contains($0.id) && jobs[$0.id] == nil }
-        for row in targets { compressSingle(row) }
-        selectedIDs.removeAll()
+        guard !targets.isEmpty else { return }
+        let items = targets.map { CompressTargetItem(id: $0.id, name: "Video (\(Format.bytes($0.bytes)))", bytes: $0.bytes, itemType: .video) }
+        sheetPayload = CompressSheetPayload(items: items)
     }
 }
 
@@ -486,6 +531,7 @@ struct CompressDocTab: View {
     @State private var jobs: [String: CompressJob] = [:]
     @State private var showPicker = false
     @State private var selectedIDs: Set<String> = []
+    @State private var sheetPayload: CompressSheetPayload?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -508,6 +554,9 @@ struct CompressDocTab: View {
                 }
                 .scrollContentBackground(.hidden)
                 .listStyle(.plain)
+                .safeAreaInset(edge: .bottom) {
+                    Color.clear.frame(height: 70)
+                }
 
                 Button {
                     showPicker = true
@@ -526,6 +575,16 @@ struct CompressDocTab: View {
                         pickedURLs.append(url)
                     }
                 }
+            }
+        }
+        .sheet(item: $sheetPayload) { payload in
+            CompressOptionsSheet(items: payload.items) { config in
+                for item in payload.items {
+                    if let url = pickedURLs.first(where: { $0.absoluteString == item.id }) {
+                        compressSingle(url, config: config)
+                    }
+                }
+                selectedIDs.removeAll()
             }
         }
     }
@@ -583,16 +642,20 @@ struct CompressDocTab: View {
             } else if failed {
                 CompressRing(progress: 1, size: 40, failed: true)
             } else {
-                Button("Kompresi") { compressSingle(url) }
-                    .buttonStyle(.bordered)
-                    .tint(Lega.accent)
+                Button("Kompresi") {
+                    sheetPayload = CompressSheetPayload(items: [
+                        CompressTargetItem(id: key, name: url.lastPathComponent, bytes: fileSize, itemType: .document)
+                    ])
+                }
+                .buttonStyle(.bordered)
+                .tint(Lega.accent)
             }
         }
         .foregroundStyle(Lega.fg)
         .animation(LegaAnimation.spring, value: done)
     }
 
-    private func compressSingle(_ url: URL) {
+    private func compressSingle(_ url: URL, config: CompressJobConfig? = nil) {
         let key = url.absoluteString
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
         let job = CompressJob(id: key, fileName: url.lastPathComponent, originalBytes: fileSize)
@@ -600,11 +663,12 @@ struct CompressDocTab: View {
         jobs[key] = job
         Task {
             do {
+                let quality = config?.quality ?? settings.effectivePhotoQuality
                 let result = try await DocumentCompressService.compressPDF(
                     at: url,
                     dpi: settings.effectivePDFDPI,
                     compressImages: settings.pdfCompressImages,
-                    imageQuality: settings.effectivePhotoQuality
+                    imageQuality: quality
                 ) { p in
                     Task { @MainActor in job.progress = p }
                 }
@@ -621,8 +685,12 @@ struct CompressDocTab: View {
 
     private func batchCompress() {
         let targets = pickedURLs.filter { selectedIDs.contains($0.absoluteString) && jobs[$0.absoluteString] == nil }
-        for url in targets { compressSingle(url) }
-        selectedIDs.removeAll()
+        guard !targets.isEmpty else { return }
+        let items = targets.map {
+            let size = (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
+            return CompressTargetItem(id: $0.absoluteString, name: $0.lastPathComponent, bytes: size, itemType: .document)
+        }
+        sheetPayload = CompressSheetPayload(items: items)
     }
 }
 

@@ -36,6 +36,13 @@ struct SpaceRing: View {
 
     var body: some View {
         ZStack {
+            // Ambient glow halo behind ring
+            Circle()
+                .fill(Lega.glowGradient)
+                .frame(width: 280, height: 280)
+                .scaleEffect(isScanning ? 1.05 : 1.0)
+                .animation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true), value: isScanning)
+
             // Track
             Circle()
                 .stroke(Lega.line, lineWidth: 24)
@@ -44,21 +51,35 @@ struct SpaceRing: View {
                 // Scanning mode: arc fills with real scan progress
                 Circle()
                     .trim(from: 0, to: max(0.02, progress))
-                    .stroke(Lega.accent, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                    .stroke(
+                        AnyShapeStyle(Lega.accentGradient),
+                        style: StrokeStyle(lineWidth: 24, lineCap: .round)
+                    )
                     .rotationEffect(.degrees(-90))
                     .animation(LegaAnimation.spring, value: progress)
             } else {
                 // Normal mode: used storage arc fills on appear
                 Circle()
                     .trim(from: 0, to: animatedFraction * usedFraction)
-                    .stroke(Lega.fg.opacity(0.85), style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                    .stroke(
+                        LinearGradient(
+                            colors: [Lega.fg.opacity(0.85), Lega.fg.opacity(0.65)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        style: StrokeStyle(lineWidth: 24, lineCap: .round)
+                    )
                     .rotationEffect(.degrees(-90))
 
                 if reclaimable > 0 {
                     Circle()
                         .trim(from: max(usedFraction - reclaimFraction, 0), to: usedFraction)
-                        .stroke(Lega.accent, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                        .stroke(
+                            AnyShapeStyle(Lega.accentGradient),
+                            style: StrokeStyle(lineWidth: 24, lineCap: .round)
+                        )
                         .rotationEffect(.degrees(-90))
+                        .shadow(color: Lega.accent.opacity(0.4), radius: 6)
                         .animation(LegaAnimation.spring, value: reclaimable)
                 }
             }
@@ -99,6 +120,8 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @State private var storage = StorageSnapshot.read()
     @State private var showSettings = false
+    @State private var showJunkCleaner = false
+    @State private var showWebShield = false
     @ObservedObject private var history = ScanHistoryStore.shared
 
     var body: some View {
@@ -112,6 +135,9 @@ struct HomeView: View {
 
                         // Stat row (3 metrics)
                         statRow
+
+                        // Quick tool shortcuts
+                        quickActionsRow
 
                         controls
 
@@ -138,6 +164,7 @@ struct HomeView: View {
                         }
                     }
                     .padding(Lega.gutter)
+                    .padding(.bottom, 70)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
@@ -145,6 +172,28 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 SettingsSheet()
+            }
+            .sheet(isPresented: $showJunkCleaner) {
+                NavigationStack {
+                    JunkCleanerView()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Selesai") { showJunkCleaner = false }
+                                    .foregroundStyle(Lega.accent)
+                            }
+                        }
+                }
+            }
+            .sheet(isPresented: $showWebShield) {
+                NavigationStack {
+                    WebShieldView()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Selesai") { showWebShield = false }
+                                    .foregroundStyle(Lega.accent)
+                            }
+                        }
+                }
             }
             .onAppear { storage = StorageSnapshot.read() }
         }
@@ -209,6 +258,44 @@ struct HomeView: View {
                 highlight: scan.phase == .done && scan.reclaimable > 0
             )
         }
+    }
+
+    private var quickActionsRow: some View {
+        HStack(spacing: 10) {
+            quickActionPill(icon: "trash.fill", title: "Sampah", color: Lega.accent) {
+                showJunkCleaner = true
+            }
+            quickActionPill(icon: "arrow.down.doc.fill", title: "Kompresi", color: Lega.accent) {
+                tab = .tools
+            }
+            quickActionPill(icon: "shield.checkered", title: "Web Shield", color: Lega.accent) {
+                showWebShield = true
+            }
+        }
+    }
+
+    private func quickActionPill(icon: String, title: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            LegaHaptic.impact(.light)
+            action()
+        }) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(color)
+                Text(title)
+                    .font(Lega.label().weight(.semibold))
+                    .foregroundStyle(Lega.fg)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                    .stroke(Lega.line, lineWidth: 1)
+            )
+        }
+        .buttonStyle(BouncyButtonStyle())
     }
 
     private func statCard(title: LocalizedStringKey, value: String, highlight: Bool) -> some View {

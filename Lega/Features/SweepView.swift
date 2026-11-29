@@ -109,6 +109,7 @@ struct SweepView: View {
                 }
             }
             .padding(Lega.gutter)
+            .padding(.bottom, 70)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -169,10 +170,11 @@ struct CategoryDetailView: View {
                         ForEach(items) { cell($0) }
                     }
                     .padding(Lega.gutter)
+                    .padding(.bottom, 70)
                 }
             }
         }
-        .navigationTitle(Text(category.title))
+        .navigationTitle(category == .similar ? Text("Duplicates") : Text(category.title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

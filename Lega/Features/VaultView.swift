@@ -174,37 +174,88 @@ struct VaultView: View {
     }
 
     private var lockedContent: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Lega.accent)
-                .padding(.bottom, 8)
+        ScrollView {
+            VStack(spacing: 24) {
+                Spacer(minLength: 20)
 
-            Text("Secure Vault")
-                .font(Lega.display(.title))
+                // Animated glowing biometric shield
+                ZStack {
+                    Circle()
+                        .fill(Lega.accentSubtle)
+                        .frame(width: 130, height: 130)
 
-            Text("Encrypted locally with device protection. Hidden from the main library.")
-                .font(Lega.body())
-                .foregroundStyle(Lega.fgMuted)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
+                    Circle()
+                        .stroke(
+                            AngularGradient(colors: [Lega.accent, Color.clear, Lega.accent], center: .center),
+                            lineWidth: 3
+                        )
+                        .frame(width: 140, height: 140)
+                        .shadow(color: Lega.accent.opacity(0.35), radius: 12)
 
-            if store.lockoutRemaining > 0 {
-                Text("Too many failed attempts. Try again in \(store.lockoutRemaining)s")
-                    .font(Lega.label().weight(.semibold))
-                    .foregroundStyle(Lega.danger)
-                    .padding()
-            } else {
-                Button("Unlock Vault") {
-                    store.authenticate()
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 64))
+                        .foregroundStyle(AnyShapeStyle(Lega.accentGradient))
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.horizontal, 40)
-                .padding(.top, 10)
+
+                VStack(spacing: 6) {
+                    Text("Brankas Aman")
+                        .font(Lega.display(.title))
+                    Text("Dienkripsi secara lokal dengan proteksi perangkat. Tersembunyi dari galeri foto utama.")
+                        .font(Lega.body())
+                        .foregroundStyle(Lega.fgMuted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
+
+                // Security badges
+                HStack(spacing: 10) {
+                    securityPill(icon: "lock.fill", text: "Enkripsi Perangkat")
+                    securityPill(icon: "faceid", text: "Biometrik")
+                    securityPill(icon: "network.slash", text: "100% Offline")
+                }
+
+                if store.lockoutRemaining > 0 {
+                    Text("Terlalu banyak percobaan gagal. Coba lagi dalam \(store.lockoutRemaining)d")
+                        .font(Lega.label().weight(.semibold))
+                        .foregroundStyle(Lega.danger)
+                        .padding()
+                } else {
+                    Button {
+                        store.authenticate()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "faceid")
+                                .font(.title3)
+                            Text("Buka Brankas")
+                                .font(Lega.body(.headline))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.horizontal, 32)
+                    .padding(.top, 10)
+                }
+
+                Spacer(minLength: 40)
             }
+            .padding(Lega.gutter)
+            .padding(.bottom, 70)
         }
-        .foregroundStyle(Lega.fg)
-        .padding(Lega.gutter)
+    }
+
+    private func securityPill(icon: String, text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.caption2)
+                .foregroundStyle(Lega.accent)
+            Text(text)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Lega.fgMuted)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Lega.surface, in: Capsule())
+        .overlay(Capsule().stroke(Lega.line, lineWidth: 1))
     }
 
     private var unlockedContent: some View {

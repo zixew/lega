@@ -7,6 +7,8 @@ struct ToolsView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         row("arrow.down.doc.fill", "Kompresi Hub", "Foto, video, dan PDF dalam satu tempat", CompressHubView())
+                        row("trash.fill", "Pembersih Cache & Sampah", "Bersihkan cache sistem, safari, dan kelola aplikasi", JunkCleanerView())
+                        row("shield.checkered", "Lega Web Shield", "Anti iklan, anti pop-up judol, dan anti redirect belanja", WebShieldView())
                         row("livephoto", "Live Photos", "Turn them into still photos", LivePhotosView())
                         row("person.crop.circle.badge.minus", "Contacts", "Merge duplicates, remove empty ones", ContactsView())
                         row("calendar", "Calendar and reminders", "Remove old events and finished reminders", AgendaView())
@@ -14,6 +16,7 @@ struct ToolsView: View {
                         row("wifi", "Network", "Speed test and connection checks", NetworkView())
                     }
                     .padding(Lega.gutter)
+                    .padding(.bottom, 70)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
@@ -67,21 +70,71 @@ struct LivePhotosView: View {
             } else if rows.isEmpty {
                 EmptyState(symbol: "livephoto", title: "No Live Photos", message: "Your library has no Live Photos to convert.")
             } else {
-                VStack(spacing: 20) {
-                    Text(Format.bytes(savings)).font(Lega.display(.largeTitle))
-                    Text("could be freed from \(rows.count) Live Photos").font(Lega.body()).foregroundStyle(Lega.fgMuted)
-                    if converting {
-                        ProgressLine(value: Double(done) / Double(max(rows.count, 1)))
+                ScrollView {
+                    VStack(spacing: 20) {
+                        Card(elevated: true) {
+                            VStack(spacing: 10) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Lega.accentSubtle)
+                                        .frame(width: 72, height: 72)
+                                    Image(systemName: "livephoto")
+                                        .font(.system(size: 34))
+                                        .foregroundStyle(Lega.accent)
+                                }
+                                Text(Format.bytes(savings))
+                                    .font(Lega.display(.largeTitle))
+                                Text("Bisa dihemat dari \(rows.count) Live Photos")
+                                    .font(Lega.body())
+                                    .foregroundStyle(Lega.fgMuted)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                        }
+
+                        // Preview strip of Live Photos
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Pratinjau Live Photos")
+                                .font(Lega.label().weight(.semibold))
+                                .foregroundStyle(Lega.fgMuted)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(rows.prefix(12)) { row in
+                                        AssetThumb(id: row.id, side: 70)
+                                            .frame(width: 70, height: 70)
+                                            .clipShape(RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                                            .overlay(alignment: .bottomLeading) {
+                                                Image(systemName: "livephoto")
+                                                    .font(.system(size: 10, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                                    .padding(3)
+                                                    .background(Color.black.opacity(0.5), in: Circle())
+                                                    .padding(3)
+                                            }
+                                    }
+                                }
+                            }
+                        }
+
+                        if converting {
+                            ProgressLine(value: Double(done) / Double(max(rows.count, 1)))
+                        }
+
+                        Button("Ubah Menjadi Foto Statis") { confirming = true }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(converting)
+
+                        Text("Dikerjakan dalam batch 25. iOS akan meminta konfirmasi. Klip video gerakan akan dihapus permanen.")
+                            .font(Lega.label())
+                            .foregroundStyle(Lega.fgMuted)
+                            .multilineTextAlignment(.center)
                     }
-                    Button("Convert to still photos") { confirming = true }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(converting)
-                    Text("Done in batches of 25. iOS asks you to confirm each batch. The motion part is lost for good.")
-                        .font(Lega.label()).foregroundStyle(Lega.fgMuted)
+                    .foregroundStyle(Lega.fg)
+                    .padding(Lega.gutter)
+                    .padding(.bottom, 70)
+                    .frame(maxWidth: 480)
                 }
-                .foregroundStyle(Lega.fg)
-                .padding(Lega.gutter)
-                .frame(maxWidth: 480)
             }
         }
         .navigationTitle("Live Photos")

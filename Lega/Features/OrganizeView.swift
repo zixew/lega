@@ -116,6 +116,7 @@ struct OrganizeView: View {
                 .buttonStyle(.plain)
             }
             .padding(Lega.gutter)
+            .padding(.bottom, 70)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -198,6 +199,7 @@ struct TopicDetailView: View {
                     }
                 }
                 .padding(Lega.gutter)
+                .padding(.bottom, 70)
             }
         }
         .navigationTitle(Text(topic.title))
@@ -237,6 +239,7 @@ struct SensitiveListView: View {
                         }
                     }
                     .padding(Lega.gutter)
+                    .padding(.bottom, 70)
                 }
             }
         }

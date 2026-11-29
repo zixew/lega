@@ -29,6 +29,35 @@ enum Lega {
     static let accentSubtle = adaptive(light: ui(0x3DBAFF, 0.15), dark: ui(0x3DBAFF, 0.20))
     static let onAccent = Color(uiColor: ui(0x0F2E4A))
 
+    // Gradients for lively modern depth
+    static let bgGradient = LinearGradient(
+        colors: [
+            adaptive(light: ui(0xF2F8FE), dark: ui(0x13385C)),
+            adaptive(light: ui(0xE4F1FC), dark: ui(0x0A233A))
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+    static let cardGradient = LinearGradient(
+        colors: [
+            adaptive(light: ui(0xFFFFFF), dark: ui(0x1A4269)),
+            adaptive(light: ui(0xF3F8FD), dark: ui(0x143452))
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+    static let accentGradient = LinearGradient(
+        colors: [Color(uiColor: ui(0x56CCFF)), Color(uiColor: ui(0x2897FF))],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+    static let glowGradient = RadialGradient(
+        colors: [Color(uiColor: ui(0x3DBAFF, 0.25)), Color.clear],
+        center: .center,
+        startRadius: 10,
+        endRadius: 140
+    )
+
     // Backward compatibility aliases
     static let lime = accent
     static let onLime = onAccent

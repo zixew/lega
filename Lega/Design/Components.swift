@@ -426,39 +426,54 @@ struct CompressPresetCard: View {
 
     var body: some View {
         Button(action: { LegaHaptic.impact(.light); onTap() }) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(preset.label)
-                        .font(Lega.body(.subheadline).weight(.semibold))
-                        .foregroundStyle(isSelected ? Lega.onAccent : Lega.fg)
-                    Spacer(minLength: 2)
-                    if preset.isRecommended {
-                        Text("Terbaik")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(isSelected ? Lega.onAccent : Lega.accent)
-                            .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(
-                                (isSelected ? Lega.onAccent : Lega.accent).opacity(0.18),
-                                in: Capsule()
-                            )
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(preset.label)
+                            .font(Lega.body(.subheadline).weight(.bold))
+                            .foregroundStyle(isSelected ? Lega.onAccent : Lega.fg)
+                        if preset.isRecommended {
+                            Text("Rekomendasi")
+                                .font(.system(size: 9, weight: .heavy))
+                                .foregroundStyle(isSelected ? Lega.onAccent : Lega.accent)
+                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                .background(
+                                    (isSelected ? Lega.onAccent : Lega.accent).opacity(0.18),
+                                    in: Capsule()
+                                )
+                        }
                     }
+                    Text(preset.description)
+                        .font(.caption2)
+                        .foregroundStyle(isSelected ? Lega.onAccent.opacity(0.85) : Lega.fgMuted)
+                        .lineLimit(1)
                 }
-                Text(preset.description)
-                    .font(Lega.label())
-                    .foregroundStyle(isSelected ? Lega.onAccent.opacity(0.8) : Lega.fgMuted)
-                    .lineLimit(1)
             }
-            .padding(10)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minWidth: 120, alignment: .leading)
             .background(
-                isSelected ? Lega.accent : Lega.surface,
+                isSelected ? AnyShapeStyle(Lega.accentGradient) : AnyShapeStyle(Lega.surface),
                 in: RoundedRectangle(cornerRadius: Lega.radiusSmall)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Lega.radiusSmall)
                     .stroke(isSelected ? Lega.accent : Lega.line, lineWidth: 1)
             )
+            .shadow(color: isSelected ? Lega.accent.opacity(0.3) : Color.clear, radius: 8, y: 2)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(BouncyButtonStyle())
         .animation(LegaAnimation.spring, value: isSelected)
+    }
+}
+
+// MARK: - Bouncy Button Style
+
+struct BouncyButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .opacity(configuration.isPressed ? 0.9 : 1.0)
+            .animation(.spring(response: 0.25, dampingFraction: 0.65), value: configuration.isPressed)
     }
 }
