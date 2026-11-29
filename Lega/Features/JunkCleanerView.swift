@@ -3,7 +3,7 @@ import SwiftUI
 struct JunkCleanerView: View {
     @ObservedObject private var service = JunkCleanerService.shared
     @State private var radarRotation: Double = 0
-    @State private var showCleaningDoneModal: Bool = false
+    @State private var selectedAppForGuide: AppRecommendationItem?
 
     var body: some View {
         LegaScreen {
@@ -28,11 +28,14 @@ struct JunkCleanerView: View {
                 }
                 .padding(.horizontal, Lega.gutter)
                 .padding(.top, 16)
-                .padding(.bottom, 90) // Safe area bottom for floating tab
+                .padding(.bottom, 120) // 120pt bottom clearance for floating tab
             }
         }
         .navigationTitle("Pembersih Cache & Sampah")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $selectedAppForGuide) { app in
+            AppCleanGuideSheet(app: app)
+        }
         .task {
             if service.totalJunkBytes == 0 && service.freedBytes == 0 {
                 await service.scanJunk()
@@ -46,13 +49,11 @@ struct JunkCleanerView: View {
         Card(elevated: true) {
             VStack(spacing: 16) {
                 ZStack {
-                    // Outer pulsing circle
                     Circle()
                         .stroke(Lega.accent.opacity(0.2), lineWidth: 2)
                         .frame(width: 130, height: 130)
 
                     if service.isScanning || service.isCleaning {
-                        // Rotating radar wave
                         Circle()
                             .trim(from: 0, to: 0.3)
                             .stroke(
@@ -68,7 +69,6 @@ struct JunkCleanerView: View {
                             }
                     }
 
-                    // Center icon
                     Image(systemName: service.freedBytes > 0 ? "checkmark.seal.fill" : "sparkles")
                         .font(.system(size: 44))
                         .foregroundStyle(service.freedBytes > 0 ? Lega.success : Lega.accent)
@@ -84,61 +84,51 @@ struct JunkCleanerView: View {
                     } else if service.isCleaning {
                         Text("Membersihkan...")
                             .font(Lega.display(.title2))
-                        Text("Mengosongkan cache kernel & memori sisa")
+                        Text("Mengosongkan cache kernel & file sisa")
                             .font(Lega.label())
                             .foregroundStyle(Lega.fgMuted)
                     } else if service.totalJunkBytes > 0 {
                         Text(Format.bytes(service.totalJunkBytes))
                             .font(Lega.display(.largeTitle))
                             .foregroundStyle(Lega.accent)
-                        Text("Sampah & cache siap dibersihkan")
+                        Text("Sampah, sisa aplikasi & cache terdeteksi")
                             .font(Lega.label())
                             .foregroundStyle(Lega.fgMuted)
                     } else if service.freedBytes > 0 {
                         Text("\(Format.bytes(service.freedBytes)) Bersih!")
                             .font(Lega.display(.largeTitle))
                             .foregroundStyle(Lega.success)
-                        Text("Sistem & cache aplikasi berhasil disegarkan")
-                            .font(Lega.label())
-                            .foregroundStyle(Lega.fgMuted)
-                    } else {
-                        Text("Penyimpanan Bersih")
-                            .font(Lega.display(.title2))
-                        Text("Tidak ada sisa cache menumpuk")
+                        Text("Ruang penyimpanan berhasil dilepaskan")
                             .font(Lega.label())
                             .foregroundStyle(Lega.fgMuted)
                     }
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12)
         }
     }
 
     private var scanningProgressCard: some View {
         Card {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 ProgressLine(value: service.scanProgress)
-                Text("Memeriksa log, temporary files, dan cache safari...")
-                    .font(.caption)
+                Text("Memeriksa cache temporary & folder sisa aplikasi...")
+                    .font(Lega.label())
                     .foregroundStyle(Lega.fgMuted)
             }
         }
     }
 
     private var junkListSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Detail File Sampah")
-                .font(Lega.body(.headline))
-                .foregroundStyle(Lega.fg)
-
+        VStack(spacing: 10) {
             ForEach(service.junkCategories) { cat in
                 Card {
                     HStack(spacing: 12) {
                         Image(systemName: cat.icon)
                             .font(.title2)
                             .foregroundStyle(Lega.accent)
-                            .frame(width: 36)
+                            .frame(width: 32)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(cat.name)
@@ -151,7 +141,7 @@ struct JunkCleanerView: View {
                         Spacer()
 
                         Text(Format.bytes(cat.bytes))
-                            .font(Lega.body().weight(.bold))
+                            .font(Lega.body(.subheadline).weight(.bold))
                             .foregroundStyle(Lega.fg)
                     }
                 }
@@ -161,10 +151,7 @@ struct JunkCleanerView: View {
 
     private var cleanActionButton: some View {
         Button {
-            LegaHaptic.impact(.heavy)
-            Task {
-                await service.cleanSelectedJunk()
-            }
+            Task { await service.cleanSelectedJunk() }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "trash.fill")
@@ -182,22 +169,27 @@ struct JunkCleanerView: View {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.title)
+                        .font(.title2)
                         .foregroundStyle(Lega.success)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Pembersihan Tuntas")
+                        Text("Penyimpanan Lebih Lega!")
                             .font(Lega.body(.headline))
-                        Text("RAM dan cache sistem telah di-flush dengan sukses.")
-                            .font(Lega.label())
+                        Text("Cache kernel, buffer render, dan residu telah dieliminasi.")
+                            .font(.caption2)
                             .foregroundStyle(Lega.fgMuted)
                     }
                 }
 
-                Button("Pindai Ulang") {
+                Button {
                     Task { await service.scanJunk() }
+                } label: {
+                    Text("Pindai Ulang")
+                        .font(Lega.label().weight(.bold))
+                        .foregroundStyle(Lega.accent)
                 }
-                .buttonStyle(QuietButtonStyle())
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
         }
     }
 
@@ -215,20 +207,25 @@ struct JunkCleanerView: View {
         .buttonStyle(PrimaryButtonStyle())
     }
 
-    // MARK: - App Manager Section
+    // MARK: - App Manager & Uninstaller Section
 
     private var appManagerSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Kelola Aplikasi & Data Menumpuk")
-                    .font(Lega.body(.headline))
-                    .foregroundStyle(Lega.fg)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Kelola & Uninstall Aplikasi")
+                        .font(Lega.body(.headline))
+                        .foregroundStyle(Lega.fg)
+                    Text("Hapus aplikasi menumpuk beserta sisa datanya")
+                        .font(.caption2)
+                        .foregroundStyle(Lega.fgMuted)
+                }
                 Spacer()
                 Button {
                     service.openStorageSettings()
                 } label: {
                     HStack(spacing: 4) {
-                        Text("Atur di iOS")
+                        Text("Buka Pengaturan")
                         Image(systemName: "arrow.up.right")
                     }
                     .font(.caption.weight(.bold))
@@ -236,41 +233,72 @@ struct JunkCleanerView: View {
                 }
             }
 
-            Text("Sistem iOS tidak mengizinkan aplikasi pihak ketiga menghapus aplikasi lain secara langsung. Buka Pengaturan Penyimpanan iPhone untuk mencopot pemasangan aplikasi tak terpakai atau membersihkan data 'Offload App'.")
-                .font(.caption)
-                .foregroundStyle(Lega.fgMuted)
-
-            ForEach(service.recommendedApps) { app in
-                Card {
-                    HStack(spacing: 12) {
-                        Image(systemName: app.iconName)
-                            .font(.title2)
-                            .foregroundStyle(Lega.accent)
-                            .frame(width: 36)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(app.appName)
-                                .font(Lega.body(.subheadline).weight(.semibold))
-                            Text(app.reason)
-                                .font(.caption2)
-                                .foregroundStyle(Lega.fgMuted)
-                        }
-
-                        Spacer()
-
-                        Text(app.estimatedSize)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Lega.warning)
+            // Quick instructions card
+            Card {
+                HStack(spacing: 12) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(Lega.accent)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Cara Uninstall Bersih di iOS")
+                            .font(Lega.body(.subheadline).weight(.semibold))
+                        Text("Pilih aplikasi di Pengaturan iPhone > ketuk 'Hapus App' untuk membuang app & seluruh dokumen/cache-nya. Gunakan 'Offload App' jika hanya ingin membuang ukuran aplikasi.")
+                            .font(.caption2)
+                            .foregroundStyle(Lega.fgMuted)
                     }
                 }
+            }
+
+            ForEach(service.recommendedApps) { app in
+                Button {
+                    selectedAppForGuide = app
+                } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Image(systemName: app.iconName)
+                                .font(.title2)
+                                .foregroundStyle(Lega.accent)
+                                .frame(width: 34)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(app.appName)
+                                        .font(Lega.body(.subheadline).weight(.semibold))
+                                        .foregroundStyle(Lega.fg)
+                                    Text(app.category)
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(Lega.accent)
+                                        .padding(.horizontal, 4).padding(.vertical, 1)
+                                        .background(Lega.accent.opacity(0.12), in: Capsule())
+                                }
+                                Text(app.reason)
+                                    .font(.caption2)
+                                    .foregroundStyle(Lega.fgMuted)
+                                    .lineLimit(2)
+                            }
+
+                            Spacer()
+
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text(app.estimatedSize)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Lega.warning)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(Lega.fgMuted)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
 
             Button {
                 service.openStorageSettings()
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "gearshape.fill")
-                    Text("Buka Pengaturan Penyimpanan iPhone")
+                    Image(systemName: "trash.slash.fill")
+                    Text("Buka Penyimpanan iPhone untuk Uninstall")
                         .font(Lega.body(.subheadline).weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -278,5 +306,88 @@ struct JunkCleanerView: View {
             .buttonStyle(QuietButtonStyle())
         }
         .padding(.top, 10)
+    }
+}
+
+// MARK: - App Clean Guide Sheet
+
+struct AppCleanGuideSheet: View {
+    let app: AppRecommendationItem
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var service = JunkCleanerService.shared
+
+    var body: some View {
+        NavigationStack {
+            LegaScreen {
+                VStack(spacing: 20) {
+                    Card(elevated: true) {
+                        VStack(spacing: 12) {
+                            Image(systemName: app.iconName)
+                                .font(.system(size: 48))
+                                .foregroundStyle(Lega.accent)
+
+                            Text(app.appName)
+                                .font(Lega.display(.title2))
+
+                            Text("Potensi Hemat: \(app.estimatedSize)")
+                                .font(Lega.label().weight(.bold))
+                                .foregroundStyle(Lega.warning)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                    }
+
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Panduan Pembersihan", systemImage: "sparkles")
+                                .font(Lega.body(.headline))
+                                .foregroundStyle(Lega.accent)
+
+                            Text(app.cleanGuide)
+                                .font(Lega.body())
+                                .foregroundStyle(Lega.fg)
+                        }
+                    }
+
+                    Spacer()
+
+                    VStack(spacing: 10) {
+                        Button {
+                            dismiss()
+                            service.openAppOrSettings(scheme: app.deepLinkScheme)
+                        } label: {
+                            HStack {
+                                Image(systemName: "arrow.up.right.square.fill")
+                                Text("Buka \(app.appName) Sekarang")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+
+                        Button {
+                            dismiss()
+                            service.openStorageSettings()
+                        } label: {
+                            HStack {
+                                Image(systemName: "trash.fill")
+                                Text("Uninstall di Pengaturan iPhone")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(QuietButtonStyle())
+                    }
+                }
+                .padding(Lega.gutter)
+                .padding(.bottom, 24)
+            }
+            .navigationTitle("Kelola \(app.appName)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Tutup") { dismiss() }
+                        .foregroundStyle(Lega.accent)
+                }
+            }
+        }
     }
 }

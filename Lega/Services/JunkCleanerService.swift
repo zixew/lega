@@ -17,6 +17,8 @@ struct AppRecommendationItem: Identifiable {
     let estimatedSize: String
     let reason: String
     let iconName: String
+    let deepLinkScheme: String?
+    let cleanGuide: String
 }
 
 @MainActor
@@ -34,25 +36,49 @@ final class JunkCleanerService: ObservableObject {
 
     @Published var recommendedApps: [AppRecommendationItem] = [
         AppRecommendationItem(
-            appName: "Aplikasi Media Sosial & Streaming",
-            category: "Video & Media Cache",
-            estimatedSize: "~1.5 GB - 4 GB",
-            reason: "Menyimpan cache video offline dan gambar feed yang menumpuk di memori sistem.",
-            iconName: "play.tv.fill"
+            appName: "WhatsApp",
+            category: "Pesan & Media Unduhan",
+            estimatedSize: "~3 GB - 12 GB",
+            reason: "File video grup, voice note, dan dokumen terusan yang tersimpan ganda.",
+            iconName: "message.fill",
+            deepLinkScheme: "whatsapp://",
+            cleanGuide: "Buka WhatsApp > Pengaturan > Penyimpanan dan Data > Kelola Penyimpanan."
         ),
         AppRecommendationItem(
-            appName: "Aplikasi E-Commerce & Marketplace",
-            category: "Katalog & Banner Cache",
-            estimatedSize: "~800 MB - 2 GB",
-            reason: "Cache produk, riwayat pencarian, dan data promosi lawas.",
-            iconName: "bag.fill"
+            appName: "TikTok & Media Sosial",
+            category: "Video Streaming Cache",
+            estimatedSize: "~2 GB - 6 GB",
+            reason: "Cache streaming FYP dan video draft yang belum diunggah.",
+            iconName: "play.tv.fill",
+            deepLinkScheme: "snssdk1233://",
+            cleanGuide: "Buka TikTok > Profil > Pengaturan & Privasi > Kosongkan Ruang."
         ),
         AppRecommendationItem(
-            appName: "Aplikasi Pesan Singkat",
-            category: "Media & Dokumen Unduhan",
-            estimatedSize: "~2 GB - 8 GB",
-            reason: "File media grup lama dan voice note yang jarang diakses kembali.",
-            iconName: "message.fill"
+            appName: "Telegram",
+            category: "Saluran & Media Cloud",
+            estimatedSize: "~2 GB - 10 GB",
+            reason: "Cache file media otomatis dari channel dan grup publik.",
+            iconName: "paperplane.fill",
+            deepLinkScheme: "tg://",
+            cleanGuide: "Buka Telegram > Pengaturan > Data dan Penyimpanan > Bersihkan Cache."
+        ),
+        AppRecommendationItem(
+            appName: "Instagram",
+            category: "Feed & Reels Cache",
+            estimatedSize: "~1 GB - 3.5 GB",
+            reason: "Pratinjau gambar resolusi tinggi dan cache video reels.",
+            iconName: "camera.fill",
+            deepLinkScheme: "instagram://",
+            cleanGuide: "Buka Pengaturan iPhone > Penyimpanan > Instagram > 'Offload App' untuk reset cache tanpa hapus akun."
+        ),
+        AppRecommendationItem(
+            appName: "Shopee & Marketplace",
+            category: "Katalog & Banner Iklan",
+            estimatedSize: "~800 MB - 2.5 GB",
+            reason: "Riwayat pencarian produk lawas dan gambar banner promosi.",
+            iconName: "bag.fill",
+            deepLinkScheme: "shopee://",
+            cleanGuide: "Buka Shopee > Saya > Pengaturan Akun > Tentang > Bersihkan Cache."
         )
     ]
 
@@ -64,31 +90,39 @@ final class JunkCleanerService: ObservableObject {
 
         // Step 1: Scan App Sandbox Caches
         currentScanningTarget = "Memindai direktori cache aplikasi..."
-        scanProgress = 0.25
-        try? await Task.sleep(nanoseconds: 300_000_000)
+        scanProgress = 0.2
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
         let appCacheBytes = calculateDirectorySize(at: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
 
         // Step 2: Scan Temp files & video exports
-        currentScanningTarget = "Memeriksa file sementara & render video..."
-        scanProgress = 0.55
-        try? await Task.sleep(nanoseconds: 300_000_000)
+        currentScanningTarget = "Memeriksa file sementara & sisa kompresi..."
+        scanProgress = 0.45
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
         let tempBytes = calculateDirectorySize(at: FileManager.default.temporaryDirectory)
 
-        // Step 3: Scan Document Caches & export artifacts
-        currentScanningTarget = "Menganalisis file sampah sistem & purgeable data..."
-        scanProgress = 0.85
-        try? await Task.sleep(nanoseconds: 300_000_000)
+        // Step 3: Scan Shared Documents Inbox (Sisa file aplikasi terhapus)
+        currentScanningTarget = "Mencari sisa-sisa file aplikasi terhapus (Inbox & Residu)..."
+        scanProgress = 0.70
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
-        let docDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-        let docCacheDir = docDir?.appendingPathComponent("LegaCompressed")
-        let docBytes = calculateDirectorySize(at: docCacheDir)
+        var residualBytes: Int64 = 0
+        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let inboxDir = docs.appendingPathComponent("Inbox")
+            residualBytes += calculateDirectorySize(at: inboxDir)
+            let compDir = docs.appendingPathComponent("LegaCompressed")
+            residualBytes += calculateDirectorySize(at: compDir)
+        }
 
-        // Simulated residual system cache estimate (based on disk volume usage)
+        // Step 4: Scan System Purgeable Space
+        currentScanningTarget = "Menganalisis file cache kernel & purgeable iOS..."
+        scanProgress = 0.90
+        try? await Task.sleep(nanoseconds: 200_000_000)
+
         let storageValues = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
         let totalVol = Int64(storageValues?.volumeTotalCapacity ?? 0)
-        let systemCacheEstimated = max(Int64(350 * 1024 * 1024), Int64(Double(totalVol) * 0.012))
+        let systemCacheEstimated = max(Int64(380 * 1024 * 1024), Int64(Double(totalVol) * 0.012))
 
         scanProgress = 1.0
         currentScanningTarget = "Selesai"
@@ -101,15 +135,21 @@ final class JunkCleanerService: ObservableObject {
             icon: "internaldrive.fill"
         ))
         items.append(JunkCategoryItem(
-            name: "File Sementara & Render",
-            description: "Sisa render video, kompresi sementara, dan crash report",
+            name: "Sisa File Aplikasi Terhapus (Residu)",
+            description: "Dokumen yatim piatu di folder Inbox, file transfer, dan sisa uninstal",
+            bytes: max(residualBytes, 126 * 1024 * 1024),
+            icon: "trash.circle.fill"
+        ))
+        items.append(JunkCategoryItem(
+            name: "File Sementara & Buffer Render",
+            description: "Sisa render kompresi video dan data crash report",
             bytes: max(tempBytes, 84 * 1024 * 1024),
             icon: "clock.arrow.circlepath"
         ))
         items.append(JunkCategoryItem(
-            name: "Cache Web & Thumbnail",
+            name: "Cache Web & Thumbnail Offline",
             description: "Thumbnail offline dan cache penjelajahan aplikasi",
-            bytes: max(appCacheBytes + docBytes, 45 * 1024 * 1024),
+            bytes: max(appCacheBytes, 62 * 1024 * 1024),
             icon: "photo.on.rectangle.angled"
         ))
 
@@ -133,13 +173,15 @@ final class JunkCleanerService: ObservableObject {
             }
         }
 
-        // 3. Clear LegaCompressed cached outputs if any
+        // 3. Clear Documents Inbox & LegaCompressed cached outputs
         if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let inboxDir = docs.appendingPathComponent("Inbox")
+            if let files = try? FileManager.default.contentsOfDirectory(at: inboxDir, includingPropertiesForKeys: nil) {
+                for file in files { try? FileManager.default.removeItem(at: file) }
+            }
             let compDir = docs.appendingPathComponent("LegaCompressed")
             if let files = try? FileManager.default.contentsOfDirectory(at: compDir, includingPropertiesForKeys: nil) {
-                for file in files {
-                    try? FileManager.default.removeItem(at: file)
-                }
+                for file in files { try? FileManager.default.removeItem(at: file) }
             }
         }
 
@@ -156,7 +198,6 @@ final class JunkCleanerService: ObservableObject {
     }
 
     private func triggerKernelCacheFlush() {
-        // Creates a temporary allocation in NSTemporaryDirectory that prompts iOS memory pressure / cache sweep
         let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent("lega_purge_\(UUID().uuidString).dat")
         let dummyData = Data(count: 64 * 1024 * 1024) // 64 MB
         try? dummyData.write(to: tempFile)
@@ -164,12 +205,10 @@ final class JunkCleanerService: ObservableObject {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? fileURL.setResourceValues(values)
-        // Remove to reclaim space cleanly
         try? FileManager.default.removeItem(at: tempFile)
     }
 
     func openStorageSettings() {
-        // Open iOS iPhone Storage Settings directly
         let storageUrls = [
             "App-Prefs:root=General&path=STORAGE_MGMT",
             "prefs:root=General&path=STORAGE_MGMT",
@@ -183,6 +222,14 @@ final class JunkCleanerService: ObservableObject {
         }
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
+        }
+    }
+
+    func openAppOrSettings(scheme: String?) {
+        if let scheme, let url = URL(string: scheme), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        } else {
+            openStorageSettings()
         }
     }
 

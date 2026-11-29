@@ -208,7 +208,7 @@ struct CompressPhotoTab: View {
                     .scrollContentBackground(.hidden)
                     .listStyle(.plain)
                     .safeAreaInset(edge: .bottom) {
-                        Color.clear.frame(height: 70)
+                        Color.clear.frame(height: 120)
                     }
                 }
             }
@@ -398,7 +398,7 @@ struct CompressVideoTab: View {
                     .scrollContentBackground(.hidden)
                     .listStyle(.plain)
                     .safeAreaInset(edge: .bottom) {
-                        Color.clear.frame(height: 70)
+                        Color.clear.frame(height: 120)
                     }
                 }
             }
@@ -555,7 +555,7 @@ struct CompressDocTab: View {
                 .scrollContentBackground(.hidden)
                 .listStyle(.plain)
                 .safeAreaInset(edge: .bottom) {
-                    Color.clear.frame(height: 70)
+                    Color.clear.frame(height: 120)
                 }
 
                 Button {

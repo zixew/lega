@@ -64,18 +64,21 @@ struct QuietButtonStyle: ButtonStyle {
 
 struct Card<Content: View>: View {
     var elevated: Bool = false
+    @ObservedObject private var wallpaper = ThemeWallpaperStore.shared
     @ViewBuilder var content: Content
     var body: some View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                elevated ? Lega.surface2 : Lega.surface,
+                wallpaper.isCustomMode
+                    ? AnyShapeStyle(Material.ultraThinMaterial)
+                    : (elevated ? AnyShapeStyle(Lega.surface2) : AnyShapeStyle(Lega.surface)),
                 in: RoundedRectangle(cornerRadius: Lega.radius)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Lega.radius)
-                    .stroke(Lega.line, lineWidth: 1)
+                    .stroke(wallpaper.isCustomMode ? Color.white.opacity(0.15) : Lega.line, lineWidth: 1)
             )
             .shadow(color: elevated ? Color.black.opacity(0.08) : Color.clear, radius: 8, x: 0, y: 4)
     }
@@ -271,20 +274,25 @@ struct AssetThumb: View {
     @State private var failed = false
 
     var body: some View {
-        ZStack {
-            Lega.surface
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Image(systemName: failed ? "icloud" : "photo")
-                    .foregroundStyle(Lega.fgMuted)
-                    .accessibilityHidden(true)
+        GeometryReader { geo in
+            ZStack {
+                Lega.surface
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                } else {
+                    Image(systemName: failed ? "icloud" : "photo")
+                        .foregroundStyle(Lega.fgMuted)
+                        .accessibilityHidden(true)
+                }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: Lega.radiusSmall))
         }
-        .frame(minWidth: 0, maxWidth: .infinity)
         .aspectRatio(1, contentMode: .fit)
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 10))
         .task(id: id) {
             let loaded = await ThumbLoader.load(id: id, side: side)
             image = loaded
@@ -426,32 +434,33 @@ struct CompressPresetCard: View {
 
     var body: some View {
         Button(action: { LegaHaptic.impact(.light); onTap() }) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(preset.label)
-                            .font(Lega.body(.subheadline).weight(.bold))
-                            .foregroundStyle(isSelected ? Lega.onAccent : Lega.fg)
-                        if preset.isRecommended {
-                            Text("Rekomendasi")
-                                .font(.system(size: 9, weight: .heavy))
-                                .foregroundStyle(isSelected ? Lega.onAccent : Lega.accent)
-                                .padding(.horizontal, 5).padding(.vertical, 2)
-                                .background(
-                                    (isSelected ? Lega.onAccent : Lega.accent).opacity(0.18),
-                                    in: Capsule()
-                                )
-                        }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(preset.label)
+                        .font(Lega.body(.subheadline).weight(.bold))
+                        .foregroundStyle(isSelected ? Lega.onAccent : Lega.fg)
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    if preset.isRecommended {
+                        Text("Terbaik")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(isSelected ? Lega.onAccent : Lega.accent)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(
+                                (isSelected ? Lega.onAccent : Lega.accent).opacity(0.18),
+                                in: Capsule()
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    Text(preset.description)
-                        .font(.caption2)
-                        .foregroundStyle(isSelected ? Lega.onAccent.opacity(0.85) : Lega.fgMuted)
-                        .lineLimit(1)
                 }
+                Text(preset.description)
+                    .font(.caption2)
+                    .foregroundStyle(isSelected ? Lega.onAccent.opacity(0.85) : Lega.fgMuted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .frame(minWidth: 120, alignment: .leading)
             .background(
                 isSelected ? AnyShapeStyle(Lega.accentGradient) : AnyShapeStyle(Lega.surface),
                 in: RoundedRectangle(cornerRadius: Lega.radiusSmall)

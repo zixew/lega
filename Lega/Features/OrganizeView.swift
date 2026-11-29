@@ -116,7 +116,7 @@ struct OrganizeView: View {
                 .buttonStyle(.plain)
             }
             .padding(Lega.gutter)
-            .padding(.bottom, 70)
+            .padding(.bottom, 120)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -134,7 +134,7 @@ struct OrganizeView: View {
             TopicDetailView(topic: topic, items: items)
         } label: {
             Card(elevated: true) {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 14) {
                     // Header row: icon + text block + chevron
                     HStack(alignment: .center, spacing: 10) {
                         Image(systemName: topic.symbol)
@@ -157,17 +157,18 @@ struct OrganizeView: View {
                             .foregroundStyle(Lega.fgMuted)
                     }
 
-                    // Photo strip — fixed height, clipped so thumbs never overflow
-                    HStack(spacing: 6) {
+                    // Photo strip — strictly bounded height and clipped
+                    HStack(spacing: 8) {
                         ForEach(items.prefix(3)) { item in
                             AssetThumb(id: item.id, side: 90)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 90)
+                                .frame(height: 88)
                                 .clipped()
                                 .clipShape(RoundedRectangle(cornerRadius: Lega.radiusSmall))
                         }
                     }
+                    .frame(height: 88)
                     .frame(maxWidth: .infinity)
+                    .clipped()
                 }
                 .foregroundStyle(Lega.fg)
             }

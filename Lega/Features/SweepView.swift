@@ -109,7 +109,7 @@ struct SweepView: View {
                 }
             }
             .padding(Lega.gutter)
-            .padding(.bottom, 70)
+            .padding(.bottom, 120)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -170,7 +170,7 @@ struct CategoryDetailView: View {
                         ForEach(items) { cell($0) }
                     }
                     .padding(Lega.gutter)
-                    .padding(.bottom, 70)
+                    .padding(.bottom, 120)
                 }
             }
         }

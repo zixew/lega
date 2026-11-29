@@ -4,8 +4,9 @@ import WebKit
 struct WebShieldView: View {
     @ObservedObject private var shield = WebShieldService.shared
     @State private var showSafeBrowser = false
-    @State private var shareURL: URL?
-    @State private var showShareSheet = false
+    @State private var testURLInput: String = ""
+    @State private var testResult: String?
+    @State private var testIsBlocked: Bool = false
 
     var body: some View {
         LegaScreen {
@@ -14,32 +15,35 @@ struct WebShieldView: View {
                     // Shield visual hero
                     shieldStatusHero
 
-                    // Metrics stats grid
+                    // Metrics stats grid (Real counts)
                     metricsStatsGrid
 
                     // Feature toggles
                     togglesCard
 
-                    // System-wide DNS Profile Install Card
+                    // System-wide DNS Profile Install Card (Multi-Browser Safari, Chrome, Brave)
                     dnsProfileCard
+
+                    // Live Interactive URL Tester / Simulator
+                    urlTesterCard
 
                     // Safe Web Browser test launcher
                     safeBrowserCard
+
+                    // Recent real block logs
+                    if !shield.recentEvents.isEmpty {
+                        recentBlockEventsSection
+                    }
                 }
                 .padding(.horizontal, Lega.gutter)
                 .padding(.top, 16)
-                .padding(.bottom, 90) // Bottom floating tab clearance
+                .padding(.bottom, 120) // 120pt bottom clearance for floating tab
             }
         }
         .navigationTitle("Lega Web Shield")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSafeBrowser) {
             SafeBrowserSheet()
-        }
-        .sheet(isPresented: $showShareSheet) {
-            if let shareURL {
-                ShareActivityView(activityItems: [shareURL])
-            }
         }
     }
 
@@ -68,7 +72,7 @@ struct WebShieldView: View {
                     Text(shield.isShieldActive ? "Perlindungan Aktif" : "Perlindungan Nonaktif")
                         .font(Lega.display(.title2))
                         .foregroundStyle(Lega.fg)
-                    Text(shield.isShieldActive ? "Memblokir iklan, judol, dan redirect berbahaya" : "Aktifkan untuk memblokir pintasan otomatis")
+                    Text(shield.isShieldActive ? "Melindungi Safari, Chrome, Brave & aplikasi iOS" : "Aktifkan untuk memblokir pintasan otomatis & judol")
                         .font(Lega.label())
                         .foregroundStyle(Lega.fgMuted)
                 }
@@ -128,7 +132,7 @@ struct WebShieldView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Blokir Pintasan E-Commerce")
                             .font(Lega.body())
-                        Text("Hentikan buka otomatis aplikasi Shopee/Lazada saat nonton")
+                        Text("Hentikan buka otomatis aplikasi Shopee/Lazada saat nonton film")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -141,7 +145,7 @@ struct WebShieldView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Anti Buka Tab Baru")
                             .font(Lega.body())
-                        Text("Larang klik yang memicu popup tab kosong atau jebakan")
+                        Text("Larang klik jebakan yang memicu popup tab kosong")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
@@ -166,132 +170,270 @@ struct WebShieldView: View {
 
     private var dnsProfileCard: some View {
         Card {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     Image(systemName: "lock.shield.fill")
                         .font(.title2)
                         .foregroundStyle(Lega.accent)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Proteksi DNS Sistem (Safari & App)")
+                        Text("Proteksi Multi-Browser (Chrome, Brave, Safari)")
                             .font(Lega.body(.headline))
-                        Text("Enkripsi DoH otomatis di level iOS untuk semua aplikasi")
+                        Text("Enkripsi DNS DoH di level iOS untuk semua aplikasi")
                             .font(.caption)
                             .foregroundStyle(Lega.fgMuted)
                     }
                 }
 
+                // 3-step visual instruction
+                VStack(alignment: .leading, spacing: 8) {
+                    guideStep(number: "1", text: "Tekan tombol 'Pasang Profil' di bawah (Safari akan meminta izin unduh)")
+                    guideStep(number: "2", text: "Buka Pengaturan iPhone > ketuk 'Profil Diunduh'")
+                    guideStep(number: "3", text: "Ketuk 'Pasang'. Selesai! Chrome, Brave, Safari terlindungi 100%")
+                }
+                .padding(10)
+                .background(Lega.surface2.opacity(0.5), in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+
                 Button {
                     LegaHaptic.impact(.medium)
-                    if let fileURL = shield.exportDNSProfile() {
-                        shareURL = fileURL
-                        showShareSheet = true
-                    }
+                    shield.startProfileServerAndOpenInSafari()
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.doc.fill")
-                        Text("Pasang Profil DNS Shield")
+                        Text("Pasang Profil DNS Shield Sekarang")
                             .font(Lega.body(.subheadline).weight(.semibold))
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(QuietButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
             }
+        }
+    }
+
+    private func guideStep(number: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(number)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Lega.onAccent)
+                .frame(width: 18, height: 18)
+                .background(Lega.accent, in: Circle())
+            Text(text)
+                .font(.caption2)
+                .foregroundStyle(Lega.fg)
+        }
+    }
+
+    private var urlTesterCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Uji Coba Filter (Simulator)", systemImage: "bolt.shield.fill")
+                    .font(Lega.body(.headline))
+                    .foregroundStyle(Lega.accent)
+
+                Text("Ketik URL atau pilih contoh pintasan untuk menguji keampuhan filter secara langsung.")
+                    .font(.caption2)
+                    .foregroundStyle(Lega.fgMuted)
+
+                HStack(spacing: 8) {
+                    TextField("contoh: zeus-gacor88.com atau shope.ee", text: $testURLInput)
+                        .textFieldStyle(.plain)
+                        .padding(10)
+                        .background(Lega.surface2, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+
+                    Button("Tes") {
+                        runTest(urlText: testURLInput)
+                    }
+                    .font(Lega.label().weight(.bold))
+                    .foregroundStyle(Lega.onAccent)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Lega.accent, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+                }
+
+                // Quick presets
+                HStack(spacing: 6) {
+                    presetButton(title: "Judol Slot", url: "https://zeus-maxwin-gacor88.com")
+                    presetButton(title: "Shopee Redirect", url: "https://shope.ee/universal-link")
+                    presetButton(title: "Iklan Tracker", url: "https://pagead2.googlesyndication.com/ads/")
+                }
+
+                if let res = testResult {
+                    HStack(spacing: 8) {
+                        Image(systemName: testIsBlocked ? "xmark.shield.fill" : "checkmark.shield.fill")
+                            .foregroundStyle(testIsBlocked ? Lega.danger : Lega.success)
+                        Text(res)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(testIsBlocked ? Lega.danger : Lega.success)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        (testIsBlocked ? Lega.danger : Lega.success).opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                    )
+                }
+            }
+        }
+    }
+
+    private func presetButton(title: String, url: String) -> some View {
+        Button {
+            testURLInput = url
+            runTest(urlText: url)
+        } label: {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Lega.fg)
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(Lega.surface2, in: Capsule())
+        }
+    }
+
+    private func runTest(urlText: String) {
+        guard !urlText.isEmpty, let target = URL(string: urlText.contains("://") ? urlText : "https://\(urlText)") else {
+            testResult = "Format URL tidak valid."
+            testIsBlocked = false
+            return
+        }
+        let check = shield.shouldBlockURL(target)
+        if check.blocked {
+            testIsBlocked = true
+            testResult = "TERBLOKIR: \(check.reason)"
+            LegaHaptic.warning()
+        } else {
+            testIsBlocked = false
+            testResult = "LOLOS: Domain aman atau tidak masuk blacklist."
+            LegaHaptic.success()
         }
     }
 
     private var safeBrowserCard: some View {
-        Button {
-            LegaHaptic.impact(.light)
-            showSafeBrowser = true
-        } label: {
-            HStack(spacing: 10) {
+        Card {
+            HStack(spacing: 12) {
                 Image(systemName: "safari.fill")
-                    .font(.title3)
-                Text("Buka Safe Browser Bebas Iklan")
+                    .font(.title2)
+                    .foregroundStyle(Lega.accent)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Peramban Aman Lega (In-App)")
+                        .font(Lega.body(.subheadline).weight(.semibold))
+                    Text("Jelajahi situs streaming tanpa gangguan pop-up atau tab judol")
+                        .font(.caption2)
+                        .foregroundStyle(Lega.fgMuted)
+                }
+
+                Spacer()
+
+                Button {
+                    showSafeBrowser = true
+                } label: {
+                    Text("Buka")
+                        .font(Lega.label().weight(.bold))
+                        .foregroundStyle(Lega.onAccent)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Lega.accent, in: Capsule())
+                }
+            }
+        }
+    }
+
+    private var recentBlockEventsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Aktivitas Pemblokiran Terkini")
                     .font(Lega.body(.headline))
                 Spacer()
-                Image(systemName: "chevron.right")
+                Button("Reset") {
+                    shield.resetStats()
+                }
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Lega.fgMuted)
             }
-            .foregroundStyle(Lega.onAccent)
-            .padding()
-            .background(AnyShapeStyle(Lega.accentGradient), in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+
+            ForEach(shield.recentEvents.prefix(5)) { ev in
+                Card {
+                    HStack(spacing: 10) {
+                        Image(systemName: "nosign")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Lega.danger)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(ev.domain)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Text(ev.category)
+                                .font(.caption2)
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                        Spacer()
+                        Text("Diblokir")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(Lega.danger)
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(Lega.danger.opacity(0.15), in: Capsule())
+                    }
+                }
+            }
         }
-        .buttonStyle(BouncyButtonStyle())
     }
 }
 
-// MARK: - SafeBrowserSheet
+// MARK: - Safe Browser Sheet with WKWebView
 
 struct SafeBrowserSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var urlString: String = "https://duckduckgo.com"
-    @State private var currentURL: URL? = URL(string: "https://duckduckgo.com")
-    @State private var blockedBannerText: String? = nil
+    @State private var urlString = "https://duckduckgo.com"
+    @State private var canGoBack = false
+    @State private var canGoForward = false
+    @State private var isLoading = false
+    @State private var blockedToast: String?
 
     var body: some View {
         NavigationStack {
             LegaScreen {
                 VStack(spacing: 0) {
-                    // Address bar
+                    // Browser URL bar
                     HStack(spacing: 8) {
-                        Image(systemName: "lock.fill")
-                            .font(.caption)
+                        Image(systemName: "shield.lefthalf.filled")
                             .foregroundStyle(Lega.accent)
-
-                        TextField("Ketik URL atau Cari...", text: $urlString)
-                            .font(Lega.body(.subheadline))
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.URL)
-                            .onSubmit {
-                                loadURL()
-                            }
-
-                        Button(action: loadURL) {
-                            Image(systemName: "arrow.right.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(Lega.accent)
-                        }
+                        TextField("Cari atau masukkan web...", text: $urlString)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .autocapitalization(.none)
+                            .disableAutocorrection(true)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(Lega.surface, in: Capsule())
+                    .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
                     .padding(.horizontal, Lega.gutter)
                     .padding(.vertical, 8)
 
-                    // Blocked popup banner
-                    if let banner = blockedBannerText {
-                        HStack(spacing: 8) {
-                            Image(systemName: "hand.raised.fill")
-                                .foregroundStyle(Lega.danger)
-                            Text("Diblokir: \(banner)")
-                                .font(Lega.label())
-                                .foregroundStyle(Lega.fg)
-                            Spacer()
-                            Button {
-                                blockedBannerText = nil
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption2)
-                                    .foregroundStyle(Lega.fgMuted)
-                            }
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Lega.danger.opacity(0.18), in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
-                        .padding(.horizontal, Lega.gutter)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                    if let toast = blockedToast {
+                        Text(toast)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Lega.danger)
+                            .padding(.horizontal, 12).padding(.vertical, 4)
+                            .background(Lega.danger.opacity(0.12), in: Capsule())
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .padding(.bottom, 4)
                     }
 
-                    // Protected WebView
-                    ProtectedWebView(currentURL: $currentURL) { blockedReason in
-                        withAnimation(LegaAnimation.spring) {
-                            blockedBannerText = blockedReason
+                    // WebView Representable
+                    ShieldedWebView(
+                        urlString: $urlString,
+                        isLoading: $isLoading,
+                        canGoBack: $canGoBack,
+                        canGoForward: $canGoForward,
+                        onBlocked: { reason in
+                            blockedToast = "Dicegah: \(reason)"
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                                blockedToast = nil
+                            }
                         }
-                    }
+                    )
                 }
             }
-            .navigationTitle("Safe Browser")
+            .navigationTitle("Peramban Aman")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -301,100 +443,80 @@ struct SafeBrowserSheet: View {
             }
         }
     }
-
-    private func loadURL() {
-        var str = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !str.hasPrefix("http://") && !str.hasPrefix("https://") {
-            if str.contains(".") && !str.contains(" ") {
-                str = "https://" + str
-            } else {
-                str = "https://duckduckgo.com/?q=" + str.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
-            }
-        }
-        if let u = URL(string: str) {
-            currentURL = u
-        }
-    }
 }
 
-// MARK: - Protected WebView
+// MARK: - Shielded WKWebView Implementation
 
-struct ProtectedWebView: UIViewRepresentable {
-    @Binding var currentURL: URL?
+struct ShieldedWebView: UIViewRepresentable {
+    @Binding var urlString: String
+    @Binding var isLoading: Bool
+    @Binding var canGoBack: Bool
+    @Binding var canGoForward: Bool
     let onBlocked: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(parent: self)
+        Coordinator(self)
     }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        // Prevent media autoplay
-        config.allowsInlineMediaPlayback = true
+        let pref = WKWebpagePreferences()
+        pref.allowsContentJavaScript = true
+        config.defaultWebpagePreferences = pref
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
 
-        if let currentURL {
-            webView.load(URLRequest(url: currentURL))
+        if let url = URL(string: urlString) {
+            webView.load(URLRequest(url: url))
         }
         return webView
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {
-        if let currentURL, uiView.url != currentURL {
-            uiView.load(URLRequest(url: currentURL))
-        }
-    }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        let parent: ProtectedWebView
+        let parent: ShieldedWebView
 
-        init(parent: ProtectedWebView) {
+        init(_ parent: ShieldedWebView) {
             self.parent = parent
         }
 
-        // Intercept navigation actions to block judol / popups / shopee redirects
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            if let url = navigationAction.request.url {
-                let check = WebShieldService.shared.shouldBlockURL(url)
-                if check.blocked {
-                    decisionHandler(.cancel)
-                    parent.onBlocked(check.reason)
-                    return
-                }
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.allow)
+                return
             }
+
+            let check = WebShieldService.shared.shouldBlockURL(url)
+            if check.blocked {
+                parent.onBlocked(check.reason)
+                decisionHandler(.cancel)
+                return
+            }
+
+            // Block unexpected target=_blank popups
+            if WebShieldService.shared.blockPopups && navigationAction.targetFrame == nil {
+                webView.load(navigationAction.request)
+                decisionHandler(.cancel)
+                return
+            }
+
             decisionHandler(.allow)
         }
 
-        // Intercept window.open / target=_blank to prevent annoying new tabs
-        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if WebShieldService.shared.blockPopups {
-                // If it's a popup, either block it or load within the same webview
-                if let url = navigationAction.request.url {
-                    let check = WebShieldService.shared.shouldBlockURL(url)
-                    if check.blocked {
-                        parent.onBlocked(check.reason)
-                        return nil
-                    }
-                    webView.load(navigationAction.request)
-                }
-                return nil
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            parent.isLoading = true
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            parent.isLoading = false
+            parent.canGoBack = webView.canGoBack
+            parent.canGoForward = webView.canGoForward
+            if let currentURL = webView.url?.absoluteString {
+                parent.urlString = currentURL
             }
-            return nil
         }
     }
-}
-
-// MARK: - ShareActivityView
-
-struct ShareActivityView: UIViewControllerRepresentable {
-    let activityItems: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

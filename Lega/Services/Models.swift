@@ -17,14 +17,17 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         }
     }
     var displayTitle: String {
+        titleString
+    }
+    var titleString: String {
         switch self {
-        case .blurry: "Blurry photos"
-        case .screenshots: "Screenshots"
-        case .recordings: "Screen recordings"
-        case .similar: "Duplicates and similar"
-        case .largeVideos: "Large videos"
-        case .darkPhotos: "Dark photos"
-        case .nightShots: "Night shots"
+        case .blurry: "Foto buram"
+        case .screenshots: "Tangkapan layar"
+        case .recordings: "Rekaman layar"
+        case .similar: "Foto duplikat & mirip"
+        case .largeVideos: "Video ukuran besar"
+        case .darkPhotos: "Foto gelap"
+        case .nightShots: "Foto malam"
         }
     }
     var hint: LocalizedStringKey {
@@ -33,7 +36,7 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .screenshots: "Old captures you no longer need"
         case .recordings: "Videos of your screen"
         case .similar: "Keeps the best shot in each set"
-        case .largeVideos: "100 MB and larger"
+        case .largeVideos: "25 MB and larger"
         case .darkPhotos: "Underexposed and very dark"
         case .nightShots: "Night mode captures for review"
         }
@@ -52,8 +55,8 @@ enum CleanCategory: String, CaseIterable, Identifiable {
     /// Categories that are safe to preselect. Videos and night shots need a human look first.
     var preselect: Bool {
         switch self {
-        case .blurry, .screenshots, .similar, .darkPhotos: true
-        case .recordings, .largeVideos, .nightShots: false
+        case .blurry, .screenshots, .recordings, .similar, .darkPhotos: true
+        case .largeVideos, .nightShots: false
         }
     }
 }

@@ -144,7 +144,7 @@ struct HomeView: View {
                         if let insight = topRecommendation {
                             InsightCard(
                                 icon: insight.category.symbol,
-                                title: "\(insight.category.displayTitle) siap dibersihkan",
+                                title: "\(insight.category.titleString) siap dibersihkan",
                                 subtitle: "\(insight.count) item (\(Format.bytes(insight.bytes)))",
                                 actionTitle: "Tinjau",
                                 onTap: { tab = .sweep }
@@ -164,7 +164,7 @@ struct HomeView: View {
                         }
                     }
                     .padding(Lega.gutter)
-                    .padding(.bottom, 70)
+                    .padding(.bottom, 120)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
@@ -338,15 +338,29 @@ struct HomeView: View {
             }
         case .done:
             VStack(spacing: 12) {
-                Button("Review and clean") {
+                Button {
                     LegaHaptic.impact()
                     tab = .sweep
+                } label: {
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill")
+                        Text("Tinjau & Bersihkan")
+                        Spacer()
+                        Text(Format.bytes(scan.reclaimable))
+                            .font(.subheadline.bold())
+                        Image(systemName: "chevron.right")
+                    }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 
-                Button("Scan again") {
+                Button {
                     LegaHaptic.impact()
                     scan.scan()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.clockwise")
+                        Text("Pindai Ulang")
+                    }
                 }
                 .buttonStyle(QuietButtonStyle())
             }

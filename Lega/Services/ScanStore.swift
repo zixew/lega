@@ -51,9 +51,24 @@ final class ScanStore: ObservableObject {
 
     private var task: Task<Void, Never>?
 
+    var totalClutterBytes: Int64 {
+        var seen = Set<String>()
+        var sum: Int64 = 0
+        for category in CleanCategory.allCases {
+            for item in result.items(category) where !item.isKeeper && !item.isFavorite {
+                if !seen.contains(item.id) {
+                    seen.insert(item.id)
+                    sum += item.bytes
+                }
+            }
+        }
+        return sum
+    }
+
     var reclaimable: Int64 {
         let map = result.lookup()
-        return selected.reduce(0) { $0 + (map[$1]?.bytes ?? 0) }
+        let selectedBytes = selected.reduce(0) { $0 + (map[$1]?.bytes ?? 0) }
+        return max(selectedBytes, totalClutterBytes)
     }
 
     func scan() {

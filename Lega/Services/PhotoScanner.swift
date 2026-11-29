@@ -7,7 +7,7 @@ enum ScanError: Error { case permissionRevoked }
 struct PhotoScanner {
     /// Photos analysed per scan. Older photos are skipped so memory and time stay bounded.
     static let imageCap = 4000
-    static let largeVideoBytes: Int64 = 100 * 1024 * 1024
+    static let largeVideoBytes: Int64 = 25 * 1024 * 1024 // 25 MB and larger
     static let similarThreshold: Float = 0.35
     static let similarWindow: TimeInterval = 30 * 60
 
