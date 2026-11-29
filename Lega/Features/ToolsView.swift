@@ -6,6 +6,7 @@ struct ToolsView: View {
             LegaScreen {
                 ScrollView {
                     VStack(spacing: 12) {
+                        row("photo.stack", "Compress photos", "Reduce large photos while keeping clarity", PhotoCompressView())
                         row("film.stack", "Compress videos", "Shrink big videos, keep the memory", CompressView())
                         row("livephoto", "Live Photos", "Turn them into still photos", LivePhotosView())
                         row("person.crop.circle.badge.minus", "Contacts", "Merge duplicates, remove empty ones", ContactsView())
@@ -193,6 +194,88 @@ struct LivePhotosView: View {
             } else {
                 message = tr("Converted \(result.converted), failed \(result.failed). About \(Format.bytes(result.savedBytes)) freed after you empty Recently Deleted.")
             }
+        }
+    }
+}
+
+
+struct PhotoCompressView: View {
+    @State private var rows: [PhotoCompressRow] = []
+    @State private var loading = true
+    @State private var busyID: String?
+    @State private var message: String?
+
+    var body: some View {
+        LegaScreen {
+            if loading {
+                ProgressView().tint(Lega.accent)
+            } else if rows.isEmpty {
+                EmptyState(
+                    symbol: "photo",
+                    title: "No large photos",
+                    message: "Photos of 4 MB or larger will appear here for space-saving compression."
+                )
+            } else {
+                List(rows) { row in
+                    HStack(spacing: 12) {
+                        AssetThumb(id: row.id, side: 64).frame(width: 64, height: 64)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Format.bytes(row.bytes)).font(Lega.body(.headline))
+                            Text("Est. ~\(Format.bytes(row.bytes / 3))")
+                                .font(Lega.label())
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                        Spacer()
+                        if busyID == row.id {
+                            ProgressView().tint(Lega.accent)
+                        } else {
+                            Button("Compress") {
+                                compress(row)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(Lega.accent)
+                            .disabled(busyID != nil)
+                        }
+                    }
+                    .listRowBackground(Lega.surface)
+                    .foregroundStyle(Lega.fg)
+                }
+                .scrollContentBackground(.hidden)
+            }
+        }
+        .navigationTitle("Compress photos")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
+        .task { load() }
+    }
+
+    private func load() {
+        loading = true
+        Task.detached(priority: .userInitiated) {
+            let list = MediaService.largePhotos()
+            await MainActor.run {
+                rows = list
+                loading = false
+            }
+        }
+    }
+
+    private func compress(_ row: PhotoCompressRow) {
+        busyID = row.id
+        Task {
+            do {
+                let saved = try await MediaService.compressPhoto(id: row.id)
+                LegaHaptic.success()
+                let freed = saved.original - saved.compressed
+                message = "Compressed successfully! Saved \(Format.bytes(freed))."
+                rows.removeAll { $0.id == row.id }
+            } catch {
+                LegaHaptic.warning()
+                message = error.localizedDescription
+            }
+            busyID = nil
         }
     }
 }

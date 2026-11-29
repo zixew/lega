@@ -168,3 +168,74 @@ enum MediaService {
         }
     }
 }
+
+
+struct PhotoCompressRow: Identifiable {
+    let id: String
+    let bytes: Int64
+    let date: Date?
+}
+
+extension MediaService {
+    static let minimumPhotoBytes: Int64 = 4 * 1024 * 1024 // 4 MB and larger
+
+    static func largePhotos() -> [PhotoCompressRow] {
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        var rows: [PhotoCompressRow] = []
+        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+            let bytes = PhotoScanner.fileSize(asset)
+            if bytes >= minimumPhotoBytes && !asset.mediaSubtypes.contains(.photoScreenshot) {
+                rows.append(PhotoCompressRow(id: asset.localIdentifier, bytes: bytes, date: asset.creationDate))
+            }
+        }
+        return rows.sorted { $0.bytes > $1.bytes }
+    }
+
+    /// Compresses a photo to balanced high-quality JPEG (0.75), saves it to photo library, then optionally deletes original.
+    static func compressPhoto(id: String, deleteOriginal: Bool = true) async throws -> (original: Int64, compressed: Int64) {
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
+        guard let asset = assets.firstObject else { throw MediaError.noPermission }
+        let originalBytes = PhotoScanner.fileSize(asset)
+
+        let options = PHImageRequestOptions()
+        options.isSynchronous = false
+        options.deliveryMode = .highQualityFormat
+        options.isNetworkAccessAllowed = false
+
+        let image: UIImage? = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImage(
+                for: asset,
+                targetSize: PHImageManagerMaximumSize,
+                contentMode: .aspectFit,
+                options: options
+            ) { img, _ in
+                continuation.resume(returning: img)
+            }
+        }
+
+        guard let image, let compressedData = image.jpegData(compressionQuality: 0.75) else {
+            throw MediaError.exportFailed
+        }
+
+        let compressedBytes = Int64(compressedData.count)
+        guard compressedBytes < originalBytes else {
+            throw MediaError.notSmaller
+        }
+
+        // Save compressed photo to library
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: compressedData, options: nil)
+        }
+
+        // Delete original if requested
+        if deleteOriginal {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.deleteAssets([asset] as NSArray)
+            }
+        }
+
+        return (original: originalBytes, compressed: compressedBytes)
+    }
+}

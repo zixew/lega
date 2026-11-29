@@ -8,20 +8,45 @@ struct HealthView: View {
     @State private var videos = 0
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
-    private var battery: String {
+    private var batteryLevel: Float {
         UIDevice.current.isBatteryMonitoringEnabled = true
-        let level = UIDevice.current.batteryLevel
-        guard level >= 0 else { return tr("Not available") }
-        return "\(Int(level * 100))%"
+        return UIDevice.current.batteryLevel
     }
 
-    private var thermal: String {
-        switch ProcessInfo.processInfo.thermalState {
-        case .nominal: tr("Normal")
-        case .fair: tr("Slightly warm")
-        case .serious: tr("Hot")
-        case .critical: tr("Very hot")
-        @unknown default: tr("Unknown")
+    private var batteryText: String {
+        guard batteryLevel >= 0 else { return tr("Not available") }
+        return "\(Int(batteryLevel * 100))%"
+    }
+
+    private var batteryState: String {
+        switch UIDevice.current.batteryState {
+        case .charging: return "Charging"
+        case .full: return "Full"
+        case .unplugged: return "On Battery"
+        default: return "Unknown"
+        }
+    }
+
+    private var thermalState: ProcessInfo.ThermalState {
+        ProcessInfo.processInfo.thermalState
+    }
+
+    private var thermalColor: Color {
+        switch thermalState {
+        case .nominal: return Lega.success
+        case .fair: return Lega.warning
+        case .serious, .critical: return Lega.danger
+        @unknown default: return Lega.fgMuted
+        }
+    }
+
+    private var thermalText: String {
+        switch thermalState {
+        case .nominal: return "Normal (Cool)"
+        case .fair: return "Slightly warm"
+        case .serious: return "Hot"
+        case .critical: return "Very hot"
+        @unknown default: return "Unknown"
         }
     }
 
@@ -36,31 +61,83 @@ struct HealthView: View {
     var body: some View {
         LegaScreen {
             ScrollView {
-                VStack(spacing: 12) {
-                    Card {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Storage").font(Lega.body(.headline))
-                            ProgressLine(value: storage.total > 0 ? Double(storage.used) / Double(storage.total) : 0)
-                            Text("\(Format.bytes(storage.used)) used, \(Format.bytes(storage.available)) free of \(Format.bytes(storage.total))")
-                                .font(Lega.label()).foregroundStyle(Lega.fgMuted)
+                VStack(spacing: 16) {
+                    // VoltGuard-style Liquid Tank Battery Card
+                    Card(elevated: true) {
+                        HStack(spacing: 18) {
+                            // Tank visualization
+                            ZStack(alignment: .bottom) {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Lega.line, lineWidth: 2)
+                                    .frame(width: 58, height: 90)
+
+                                let fraction = batteryLevel >= 0 ? CGFloat(batteryLevel) : 0.5
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Lega.accent)
+                                    .frame(width: 54, height: max(86 * fraction, 8))
+                                    .padding(2)
+
+                                Image(systemName: "bolt.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(Lega.onAccent)
+                                    .opacity(UIDevice.current.batteryState == .charging ? 0.9 : 0.3)
+                                    .padding(.bottom, 32)
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(batteryState)
+                                    .font(Lega.label().weight(.bold))
+                                    .foregroundStyle(Lega.accent)
+
+                                Text(batteryText)
+                                    .font(Lega.display(.title))
+                                    .foregroundStyle(Lega.fg)
+
+                                Text(lowPower ? "Low Power Mode On" : "Standard Power")
+                                    .font(.caption)
+                                    .foregroundStyle(Lega.fgMuted)
+                            }
+                            Spacer()
                         }
-                        .foregroundStyle(Lega.fg)
+                        .padding(4)
                     }
+
+                    // Thermal & System Status Card
+                    Card {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Circle()
+                                    .fill(thermalColor)
+                                    .frame(width: 10, height: 10)
+                                Text("Thermal State")
+                                    .font(Lega.body(.headline))
+                                Spacer()
+                                Text(thermalText)
+                                    .font(Lega.label().weight(.semibold))
+                                    .foregroundStyle(thermalColor)
+                            }
+
+                            ProgressView(value: thermalProgress)
+                                .tint(thermalColor)
+                        }
+                    }
+
+                    // Device Metrics
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            line("Photos", "\(photos)")
-                            line("Videos", "\(videos)")
-                            line("Battery", battery)
-                            line("Low Power Mode", lowPower ? tr("On") : tr("Off"))
-                            line("Temperature", thermal)
-                            line("Memory", Format.bytes(Int64(ProcessInfo.processInfo.physicalMemory)))
-                            line("iOS", UIDevice.current.systemVersion)
-                            line("Model", model)
+                            line("Physical Memory", Format.bytes(Int64(ProcessInfo.processInfo.physicalMemory)))
+                            line("Photos in Library", "\(photos)")
+                            line("Videos in Library", "\(videos)")
+                            line("iOS Version", UIDevice.current.systemVersion)
+                            line("Device Hardware", model)
                         }
                         .foregroundStyle(Lega.fg)
                     }
-                    Text("Lega cannot clear other apps' caches or memory. iOS does not allow it.")
-                        .font(Lega.label()).foregroundStyle(Lega.fgMuted)
+
+                    Text("Lega cannot clear other apps' caches or RAM directly due to iOS sandbox security.")
+                        .font(Lega.label())
+                        .foregroundStyle(Lega.fgMuted)
+                        .padding(.top, 4)
                 }
                 .padding(Lega.gutter)
                 .frame(maxWidth: 560)
@@ -76,6 +153,16 @@ struct HealthView: View {
                 photos = PHAsset.fetchAssets(with: .image, options: nil).count
                 videos = PHAsset.fetchAssets(with: .video, options: nil).count
             }
+        }
+    }
+
+    private var thermalProgress: Double {
+        switch thermalState {
+        case .nominal: return 0.25
+        case .fair: return 0.50
+        case .serious: return 0.75
+        case .critical: return 1.00
+        @unknown default: return 0.25
         }
     }
 

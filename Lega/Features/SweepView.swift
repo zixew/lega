@@ -127,6 +127,7 @@ struct CategoryDetailView: View {
     @State private var confirming = false
     @State private var message: String?
     @State private var gridColumnsCount: Int = 3
+    @State private var compareGroup: [MediaItem]?
 
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 6), count: gridColumnsCount)
@@ -142,8 +143,23 @@ struct CategoryDetailView: View {
                 if category == .similar {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(groupIDs, id: \.self) { gid in
-                            LazyVGrid(columns: columns, spacing: 6) {
-                                ForEach(items.filter { $0.groupID == gid }) { cell($0) }
+                            let groupMembers = items.filter { $0.groupID == gid }
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("Set \(gid + 1)")
+                                        .font(Lega.label().weight(.semibold))
+                                        .foregroundStyle(Lega.fgMuted)
+                                    Spacer()
+                                    Button("Compare") {
+                                        LegaHaptic.impact(.light)
+                                        compareGroup = groupMembers
+                                    }
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Lega.accent)
+                                }
+                                LazyVGrid(columns: columns, spacing: 6) {
+                                    ForEach(groupMembers) { cell($0) }
+                                }
                             }
                         }
                     }
@@ -224,6 +240,12 @@ struct CategoryDetailView: View {
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         }
+        .sheet(item: Binding(
+            get: { compareGroup.map { IdentifiableGroup(items: $0) } },
+            set: { compareGroup = $0?.items }
+        )) { group in
+            DuplicateCompareSheet(items: group.items)
+        }
     }
 
     private var groupIDs: [Int] {
@@ -270,4 +292,79 @@ struct CategoryDetailView: View {
             Button("Mark as sensitive", systemImage: "eye.slash") { scan.markSensitive(item.id) }
         }
     }
+}
+
+
+struct DuplicateCompareSheet: View {
+    let items: [MediaItem]
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var scan: ScanStore
+    @State private var selectedKeepID: String?
+
+    var body: some View {
+        NavigationStack {
+            LegaScreen {
+                VStack(spacing: 16) {
+                    Text("Select which shot to keep")
+                        .font(Lega.display(.title3))
+                        .foregroundStyle(Lega.fg)
+                        .padding(.top, 12)
+
+                    HStack(spacing: 12) {
+                        ForEach(items.prefix(2)) { item in
+                            let isKept = (selectedKeepID ?? items.first(where: \.isKeeper)?.id) == item.id
+                            VStack(spacing: 8) {
+                                AssetThumb(id: item.id, side: 250)
+                                    .frame(maxWidth: .infinity)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .stroke(isKept ? Lega.accent : Color.clear, lineWidth: 3)
+                                    )
+
+                                Text(Format.bytes(item.bytes))
+                                    .font(Lega.label().weight(.bold))
+                                    .foregroundStyle(Lega.fg)
+
+                                Button(isKept ? "Keeping" : "Keep this") {
+                                    LegaHaptic.impact(.light)
+                                    selectedKeepID = item.id
+                                    updateKeep(keptID: item.id)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(isKept ? Lega.accent : Lega.surface2)
+                                .foregroundStyle(isKept ? Lega.onAccent : Lega.fg)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Lega.gutter)
+
+                    Spacer()
+
+                    Button("Done") {
+                        dismiss()
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(Lega.gutter)
+                }
+            }
+            .navigationTitle("Compare Duplicates")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func updateKeep(keptID: String) {
+        for item in items {
+            if item.id == keptID {
+                scan.selected.remove(item.id)
+            } else {
+                scan.selected.insert(item.id)
+            }
+        }
+    }
+}
+
+
+struct IdentifiableGroup: Identifiable {
+    var id: String { items.first?.id ?? UUID().uuidString }
+    let items: [MediaItem]
 }
