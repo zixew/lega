@@ -84,6 +84,8 @@ final class ScanStore: ObservableObject {
                 self.result = value
                 self.selected = Self.defaultSelection(for: value)
                 self.phase = .done
+                ScanHistoryStore.shared.record(value)
+                LegaHaptic.success()
             case .failure(let error):
                 self.result = .empty
                 self.selected = []

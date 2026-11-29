@@ -2,134 +2,227 @@ import SwiftUI
 
 struct OrganizeView: View {
     @EnvironmentObject private var scan: ScanStore
-    @EnvironmentObject private var sensitive: SensitiveStore
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
 
     var body: some View {
         NavigationStack {
             LegaScreen {
                 switch scan.phase {
                 case .done:
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            LazyVGrid(columns: columns, spacing: 12) {
-                                ForEach(Topic.allCases) { topic in
-                                    let items = scan.result.topics[topic] ?? []
-                                    NavigationLink {
-                                        TopicDetailView(title: topic.title, items: items)
-                                    } label: {
-                                        Card {
-                                            VStack(alignment: .leading, spacing: 10) {
-                                                Image(systemName: topic.symbol).font(.title2).accessibilityHidden(true)
-                                                Text(topic.title).font(Lega.body(.headline))
-                                                Text("\(items.count) photos").font(Lega.label()).foregroundStyle(Lega.fgMuted)
-                                            }
-                                            .foregroundStyle(Lega.fg)
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(items.isEmpty)
-                                    .opacity(items.isEmpty ? 0.5 : 1)
-                                }
-                            }
-                            NavigationLink {
-                                SensitiveListView()
-                            } label: {
-                                Card {
-                                    HStack {
-                                        Image(systemName: "eye.slash").accessibilityHidden(true)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("Sensitive").font(Lega.body(.headline))
-                                            Text("Skipped by every scan").font(Lega.label()).foregroundStyle(Lega.fgMuted)
-                                        }
-                                        Spacer()
-                                        Text("\(sensitive.ids.count)").foregroundStyle(Lega.fgMuted)
-                                    }
-                                    .foregroundStyle(Lega.fg)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(Lega.gutter)
-                        .frame(maxWidth: 560)
-                        .frame(maxWidth: .infinity)
+                    if scan.result.topics.values.allSatisfy(\.isEmpty) {
+                        EmptyState(
+                            symbol: "square.grid.2x2",
+                            title: "No photo clusters",
+                            message: "Lega didn't find enough photos of people, pets, or food to group."
+                        )
+                    } else {
+                        content
                     }
                 case .denied:
                     PermissionState(
                         symbol: "photo.badge.exclamationmark",
                         title: "Photos access is off",
-                        message: "Turn on photo access in Settings so Lega can organize."
+                        message: "Turn on photo access in Settings to organize photos."
                     )
                 case .scanning:
                     VStack(spacing: 16) {
                         ProgressLine(value: scan.progress)
-                        Text("Scanning your library").font(Lega.body()).foregroundStyle(Lega.fgMuted)
+                        Text("Clustering photos into topics...")
+                            .font(Lega.body())
+                            .foregroundStyle(Lega.fgMuted)
                     }
                     .padding(Lega.gutter * 2)
                 default:
                     EmptyState(
-                        symbol: "square.grid.2x2", title: "Scan first",
-                        message: "Lega sorts photos into people, pets, food, travel and documents.",
-                        actionTitle: "Scan photo library", action: { scan.scan() }
+                        symbol: "square.grid.2x2",
+                        title: "Scan first",
+                        message: "Lega sorts your photos into people, pets, food, travel and documents on-device.",
+                        actionTitle: "Scan photo library",
+                        action: { scan.scan() }
                     )
                 }
             }
             .navigationTitle("Organize")
         }
     }
+
+    private var content: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if let featured = topTopic {
+                    featuredCard(featured.0, items: featured.1)
+                }
+
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(Array(Topic.allCases.enumerated()), id: \.element.id) { index, topic in
+                        let items = scan.result.topics[topic] ?? []
+                        if !items.isEmpty && topic != topTopic?.0 {
+                            NavigationLink {
+                                TopicDetailView(topic: topic, items: items)
+                            } label: {
+                                Card {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        Image(systemName: topic.symbol)
+                                            .font(.title2)
+                                            .foregroundStyle(Lega.accent)
+                                            .accessibilityHidden(true)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(topic.title)
+                                                .font(Lega.body(.headline))
+                                            Text("\(items.count) photos")
+                                                .font(Lega.label())
+                                                .foregroundStyle(Lega.fgMuted)
+                                        }
+                                    }
+                                    .foregroundStyle(Lega.fg)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .animation(LegaAnimation.stagger(index), value: scan.phase)
+                        }
+                    }
+                }
+
+                NavigationLink {
+                    SensitiveListView()
+                } label: {
+                    Card {
+                        HStack(spacing: 14) {
+                            Image(systemName: "eye.slash")
+                                .font(.title3)
+                                .foregroundStyle(Lega.fgMuted)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Sensitive")
+                                    .font(Lega.body(.headline))
+                                Text("Skipped by every scan")
+                                    .font(Lega.label())
+                                    .foregroundStyle(Lega.fgMuted)
+                            }
+                            Spacer()
+                            Text("\(SensitiveStore.shared.ids.count)")
+                                .font(Lega.body())
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                        .foregroundStyle(Lega.fg)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(Lega.gutter)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var topTopic: (Topic, [MediaItem])? {
+        Topic.allCases.compactMap { t -> (Topic, [MediaItem])? in
+            guard let items = scan.result.topics[t], !items.isEmpty else { return nil }
+            return (t, items)
+        }.max { $0.1.count < $1.1.count }
+    }
+
+    private func featuredCard(_ topic: Topic, items: [MediaItem]) -> some View {
+        NavigationLink {
+            TopicDetailView(topic: topic, items: items)
+        } label: {
+            Card(elevated: true) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Image(systemName: topic.symbol)
+                            .font(.title)
+                            .foregroundStyle(Lega.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(topic.title)
+                                .font(Lega.display(.title2))
+                            Text("\(items.count) photos categorized")
+                                .font(Lega.label())
+                                .foregroundStyle(Lega.fgMuted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(Lega.fgMuted)
+                    }
+
+                    // 3-photo preview strip
+                    HStack(spacing: 8) {
+                        ForEach(items.prefix(3)) { item in
+                            AssetThumb(id: item.id, side: 90)
+                                .frame(height: 80)
+                        }
+                    }
+                }
+                .foregroundStyle(Lega.fg)
+            }
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 struct TopicDetailView: View {
-    let title: LocalizedStringKey
+    let topic: Topic
     let items: [MediaItem]
-    @EnvironmentObject private var scan: ScanStore
+
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 6)]
 
     var body: some View {
         LegaScreen {
-            if items.isEmpty {
-                EmptyState(symbol: "photo", title: "Nothing here", message: "No photos matched this group.")
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 6) {
-                        ForEach(items) { item in
-                            AssetThumb(id: item.id)
-                                .contextMenu {
-                                    Button("Mark as sensitive", systemImage: "eye.slash") { scan.markSensitive(item.id) }
-                                }
-                                .accessibilityLabel(Text("Photo"))
-                                .accessibilityAction(named: Text("Mark as sensitive")) { scan.markSensitive(item.id) }
-                        }
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 6) {
+                    ForEach(items) { item in
+                        AssetThumb(id: item.id)
+                            .overlay(alignment: .bottomLeading) {
+                                Text(Format.bytes(item.bytes))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Lega.fg)
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(Lega.bg.opacity(0.85), in: RoundedRectangle(cornerRadius: 4))
+                                    .padding(4)
+                            }
                     }
-                    .padding(Lega.gutter)
                 }
+                .padding(Lega.gutter)
             }
         }
-        .navigationTitle(Text(title))
+        .navigationTitle(Text(topic.title))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 struct SensitiveListView: View {
-    @EnvironmentObject private var sensitive: SensitiveStore
+    @ObservedObject private var store = SensitiveStore.shared
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 6)]
 
     var body: some View {
         LegaScreen {
-            if sensitive.ids.isEmpty {
-                EmptyState(symbol: "eye.slash", title: "No sensitive photos", message: "Press and hold a photo, then choose Mark as sensitive. Lega will skip it.")
+            if store.ids.isEmpty {
+                EmptyState(
+                    symbol: "eye.slash",
+                    title: "No sensitive photos",
+                    message: "Long-press any photo in Sweep to mark it sensitive. Lega will ignore it completely."
+                )
             } else {
                 ScrollView {
-                    Text("Press and hold a photo to remove the mark. It takes effect on the next scan.")
-                        .font(Lega.label()).foregroundStyle(Lega.fgMuted)
-                        .padding(.horizontal, Lega.gutter).padding(.top, Lega.gutter)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     LazyVGrid(columns: columns, spacing: 6) {
-                        ForEach(Array(sensitive.ids).sorted(), id: \.self) { id in
+                        ForEach(Array(store.ids), id: \.self) { id in
                             AssetThumb(id: id)
-                                .contextMenu {
-                                    Button("Remove mark", systemImage: "eye") { sensitive.toggle(id) }
+                                .overlay(alignment: .topTrailing) {
+                                    Button {
+                                        LegaHaptic.impact(.light)
+                                        store.remove(id)
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.title3)
+                                            .foregroundStyle(Lega.fg)
+                                            .background(Circle().fill(Lega.bg))
+                                    }
+                                    .padding(4)
                                 }
                         }
                     }
@@ -137,7 +230,7 @@ struct SensitiveListView: View {
                 }
             }
         }
-        .navigationTitle("Sensitive")
+        .navigationTitle("Sensitive Photos")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

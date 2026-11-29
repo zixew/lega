@@ -79,9 +79,18 @@ struct PhotoScanner {
 
             autoreleasepool {
                 guard let cg = Self.thumbnail(for: asset) else { return }
+                
+                // 1. Blur detection
                 if BlurDetector.isBlurry(cg) {
                     result.cleanup[.blurry, default: []].append(item)
                 }
+                
+                // 2. Dark photos detection (luminance sampling)
+                if DarkPhotoDetector.isDark(cg) {
+                    result.cleanup[.darkPhotos, default: []].append(item)
+                }
+
+                // 3. Vision classification & feature prints
                 let classify = VNClassifyImageRequest()
                 let featurePrint = VNGenerateImageFeaturePrintRequest()
                 let handler = VNImageRequestHandler(cgImage: cg)

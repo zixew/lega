@@ -15,12 +15,15 @@ struct StorageSnapshot {
     }
 }
 
-/// Used storage as a ring, with the part Lega can free shown as a lime segment at its end.
+/// Dynamic animated space ring with accent fill for reclaimable storage
 struct SpaceRing: View {
     let storage: StorageSnapshot
     let reclaimable: Int64
     let centerTitle: String
     let centerCaption: LocalizedStringKey
+    var isScanning: Bool = false
+
+    @State private var animatedFraction: Double = 0
 
     private var usedFraction: Double {
         storage.total > 0 ? Double(storage.used) / Double(storage.total) : 0
@@ -31,19 +34,29 @@ struct SpaceRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Lega.line, lineWidth: 26)
+            // Track
             Circle()
-                .trim(from: 0, to: usedFraction)
-                .stroke(Lega.fg, style: StrokeStyle(lineWidth: 26, lineCap: .butt))
-                .rotationEffect(.degrees(-90))
+                .stroke(Lega.line, lineWidth: 24)
+            
+            // Base Used Storage
             Circle()
-                .trim(from: max(usedFraction - reclaimFraction, 0), to: usedFraction)
-                .stroke(Lega.lime, style: StrokeStyle(lineWidth: 26, lineCap: .butt))
+                .trim(from: 0, to: animatedFraction * usedFraction)
+                .stroke(Lega.fg.opacity(0.85), style: StrokeStyle(lineWidth: 24, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            
+            // Reclaimable storage highlight (Cyan Accent)
+            if reclaimable > 0 {
+                Circle()
+                    .trim(from: max(usedFraction - reclaimFraction, 0), to: usedFraction)
+                    .stroke(Lega.accent, style: StrokeStyle(lineWidth: 24, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(LegaAnimation.spring, value: reclaimable)
+            }
+
             VStack(spacing: 4) {
                 Text(centerTitle)
                     .font(Lega.display(.largeTitle))
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.55)
                     .lineLimit(1)
                 Text(centerCaption)
                     .font(Lega.label())
@@ -51,11 +64,20 @@ struct SpaceRing: View {
                     .multilineTextAlignment(.center)
             }
             .foregroundStyle(Lega.fg)
-            .padding(44)
+            .padding(40)
         }
-        .frame(width: 260, height: 260)
+        .frame(width: 250, height: 250)
+        .onAppear {
+            if LegaAnimation.isReducedMotion {
+                animatedFraction = 1.0
+            } else {
+                withAnimation(.easeOut(duration: 0.8)) {
+                    animatedFraction = 1.0
+                }
+            }
+        }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Storage"))
+        .accessibilityLabel(Text("Storage Ring"))
         .accessibilityValue(Text("\(Format.bytes(storage.used)) of \(Format.bytes(storage.total)) used. \(centerTitle)"))
     }
 }
@@ -64,30 +86,41 @@ struct HomeView: View {
     @EnvironmentObject private var scan: ScanStore
     @Binding var tab: AppTab
     @State private var storage = StorageSnapshot.read()
+    @State private var showSettings = false
+    @ObservedObject private var history = ScanHistoryStore.shared
 
     var body: some View {
         NavigationStack {
             LegaScreen {
                 ScrollView {
-                    VStack(spacing: 28) {
-                        HStack(spacing: 12) {
-                            LogoMark(size: 40)
-                            Text("Lega").font(Lega.display(.title))
-                            Spacer()
-                        }
-                        .foregroundStyle(Lega.fg)
-
+                    VStack(spacing: 24) {
+                        header
+                        
                         ring
 
-                        Text("\(Format.bytes(storage.used)) used of \(Format.bytes(storage.total))")
-                            .font(Lega.label())
-                            .foregroundStyle(Lega.fgMuted)
+                        // Stat row (3 metrics)
+                        statRow
 
                         controls
+
+                        if let insight = topRecommendation {
+                            InsightCard(
+                                icon: insight.category.symbol,
+                                title: "\(insight.category.title) siap dibersihkan",
+                                subtitle: "\(insight.count) item (\(Format.bytes(insight.bytes)))",
+                                actionTitle: "Tinjau",
+                                onTap: { tab = .sweep }
+                            )
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                        }
 
                         if scan.isLimited && scan.phase == .done {
                             Banner(text: "Lega can only see the photos you shared. Allow all photos in Settings for a full scan.")
                         }
+
+                        // Sparkline history trend
+                        SparklineView(points: history.sparklinePoints())
+
                         if scan.phase == .done {
                             summary
                         }
@@ -98,34 +131,123 @@ struct HomeView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showSettings) {
+                SettingsSheet()
+            }
             .onAppear { storage = StorageSnapshot.read() }
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            LogoMark(size: 38)
+            Text("Lega")
+                .font(Lega.display(.title))
+            Spacer()
+            Button(action: {
+                LegaHaptic.impact(.light)
+                showSettings = true
+            }) {
+                Image(systemName: "gearshape")
+                    .font(.title3)
+                    .foregroundStyle(Lega.fg)
+                    .padding(8)
+                    .background(Lega.surface, in: Circle())
+            }
+            .accessibilityLabel("Pengaturan")
+        }
+        .foregroundStyle(Lega.fg)
     }
 
     @ViewBuilder private var ring: some View {
         switch scan.phase {
         case .scanning:
-            SpaceRing(storage: storage, reclaimable: 0, centerTitle: "\(Int(scan.progress * 100))%", centerCaption: "Scanning")
+            SpaceRing(
+                storage: storage,
+                reclaimable: 0,
+                centerTitle: "\(Int(scan.progress * 100))%",
+                centerCaption: "Scanning...",
+                isScanning: true
+            )
         case .done:
-            SpaceRing(storage: storage, reclaimable: scan.reclaimable, centerTitle: Format.bytes(scan.reclaimable), centerCaption: "ready to free")
+            SpaceRing(
+                storage: storage,
+                reclaimable: scan.reclaimable,
+                centerTitle: Format.bytes(scan.reclaimable),
+                centerCaption: "ready to free"
+            )
         default:
-            SpaceRing(storage: storage, reclaimable: 0, centerTitle: Format.bytes(storage.available), centerCaption: "free now")
+            SpaceRing(
+                storage: storage,
+                reclaimable: 0,
+                centerTitle: Format.bytes(storage.available),
+                centerCaption: "free now"
+            )
         }
+    }
+
+    private var statRow: some View {
+        HStack(spacing: 12) {
+            statCard(title: "Terpakai", value: Format.bytes(storage.used), highlight: false)
+            statCard(title: "Tersedia", value: Format.bytes(storage.available), highlight: false)
+            statCard(
+                title: "Bisa Dilepas",
+                value: scan.phase == .done ? Format.bytes(scan.reclaimable) : "-",
+                highlight: scan.phase == .done && scan.reclaimable > 0
+            )
+        }
+    }
+
+    private func statCard(title: LocalizedStringKey, value: String, highlight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(Lega.fgMuted)
+            Text(value)
+                .font(Lega.body(.subheadline).weight(.semibold))
+                .foregroundStyle(highlight ? Lega.accent : Lega.fg)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(highlight ? Lega.accentSubtle : Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+        .overlay(
+            RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                .stroke(highlight ? Lega.accent.opacity(0.3) : Lega.line, lineWidth: 1)
+        )
     }
 
     @ViewBuilder private var controls: some View {
         switch scan.phase {
         case .idle:
-            Button("Scan photo library") { scan.scan() }.buttonStyle(PrimaryButtonStyle())
+            Button("Scan photo library") {
+                LegaHaptic.impact()
+                scan.scan()
+            }
+            .buttonStyle(PrimaryButtonStyle())
         case .scanning:
             VStack(spacing: 12) {
                 ProgressLine(value: scan.progress)
-                Button("Cancel") { scan.cancel() }.buttonStyle(QuietButtonStyle())
+                Button("Cancel") {
+                    LegaHaptic.impact()
+                    scan.cancel()
+                }
+                .buttonStyle(QuietButtonStyle())
             }
         case .done:
             VStack(spacing: 12) {
-                Button("Review and clean") { tab = .sweep }.buttonStyle(PrimaryButtonStyle())
-                Button("Scan again") { scan.scan() }.buttonStyle(QuietButtonStyle())
+                Button("Review and clean") {
+                    LegaHaptic.impact()
+                    tab = .sweep
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                
+                Button("Scan again") {
+                    LegaHaptic.impact()
+                    scan.scan()
+                }
+                .buttonStyle(QuietButtonStyle())
             }
         case .denied:
             PermissionState(
@@ -135,34 +257,64 @@ struct HomeView: View {
             )
         case .failed(let message):
             VStack(spacing: 12) {
-                Text(message).font(Lega.label()).foregroundStyle(Lega.danger)
-                Button("Try again") { scan.scan() }.buttonStyle(PrimaryButtonStyle())
+                Text(message)
+                    .font(Lega.label())
+                    .foregroundStyle(Lega.danger)
+                Button("Try again") { scan.scan() }
+                    .buttonStyle(PrimaryButtonStyle())
             }
         }
     }
 
+    private var topRecommendation: (category: CleanCategory, count: Int, bytes: Int64)? {
+        guard scan.phase == .done else { return nil }
+        var highest: (CleanCategory, Int, Int64)?
+        for cat in CleanCategory.allCases {
+            let items = scan.result.items(cat)
+            let totalBytes = items.reduce(0) { $0 + $1.bytes }
+            if totalBytes > (highest?.2 ?? 0) && !items.isEmpty {
+                highest = (cat, items.count, totalBytes)
+            }
+        }
+        if let h = highest {
+            return (h.0, h.1, h.2)
+        }
+        return nil
+    }
+
     private var summary: some View {
         VStack(spacing: 10) {
-            ForEach(CleanCategory.allCases) { category in
+            ForEach(Array(CleanCategory.allCases.enumerated()), id: \.element.id) { index, category in
                 let items = scan.result.items(category)
                 if !items.isEmpty {
                     Card {
                         HStack {
-                            Image(systemName: category.symbol).frame(width: 28).accessibilityHidden(true)
-                            Text(category.title).font(Lega.body(.headline))
+                            Image(systemName: category.symbol)
+                                .foregroundStyle(Lega.accent)
+                                .frame(width: 28)
+                                .accessibilityHidden(true)
+                            Text(category.title)
+                                .font(Lega.body(.headline))
                             Spacer()
-                            Text("\(items.count)").font(Lega.body()).foregroundStyle(Lega.fgMuted)
+                            Text("\(items.count)")
+                                .font(Lega.body())
+                                .foregroundStyle(Lega.fgMuted)
                         }
                         .foregroundStyle(Lega.fg)
                     }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .animation(LegaAnimation.stagger(index), value: scan.phase)
                 }
             }
             if scan.result.total > 0 && scan.result.analyzed >= PhotoScanner.imageCap {
                 Text("Scanned the \(PhotoScanner.imageCap) newest photos for blur and duplicates.")
-                    .font(Lega.label()).foregroundStyle(Lega.fgMuted)
+                    .font(Lega.label())
+                    .foregroundStyle(Lega.fgMuted)
             }
             if scan.result.isEmpty {
-                Text("Nothing to sweep right now.").font(Lega.body()).foregroundStyle(Lega.fgMuted)
+                Text("Nothing to sweep right now.")
+                    .font(Lega.body())
+                    .foregroundStyle(Lega.fgMuted)
             }
         }
     }

@@ -1,361 +1,284 @@
 import SwiftUI
 import LocalAuthentication
+import PhotosUI
 
-// MARK: - Store
-
-@MainActor
 final class VaultStore: ObservableObject {
-    enum LockState { case locked, unlocked, unavailable }
-
-    @Published private(set) var lock = LockState.locked
+    @Published private(set) var isUnlocked = false
     @Published private(set) var items: [VaultItem] = []
-    @Published var lockError: String?
-    @Published private(set) var importError: String?
-    private(set) var failCount = 0
+    @Published private(set) var isBusy = false
+    @Published private(set) var failedAttempts = 0
+    @Published private(set) var lockoutRemaining = 0
+    @Published var importError: String?
 
-    private static let dir: URL = {
-        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let vault = base.appendingPathComponent("LegaVault", isDirectory: true)
-        try? FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
-        return vault
-    }()
-
-    static let maxFail = 3
-    static let lockoutSeconds = 30.0
+    private let folder: URL
+    private var lockoutTimer: Timer?
 
     init() {
-        let ctx = LAContext()
-        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
-            lock = .unavailable; return
-        }
-        reload()
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        folder = docs.appendingPathComponent("LegaVault", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
-    func unlock() {
-        guard lock == .locked else { return }
-        guard failCount < Self.maxFail else {
-            lockError = tr("Too many failed attempts. Try again in 30 seconds.")
-            Task {
-                try? await Task.sleep(for: .seconds(Self.lockoutSeconds))
-                await MainActor.run { self.failCount = 0; self.lockError = nil }
+    func authenticate() {
+        guard lockoutRemaining == 0 else { return }
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+            // Biometrics unavailable, fallback to passcode
+            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your Lega Vault") { success, _ in
+                Task { @MainActor in
+                    if success {
+                        self.onAuthSuccess()
+                    }
+                }
             }
             return
         }
-        let ctx = LAContext()
-        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: tr("Unlock your Lega vault")) { [weak self] ok, error in
+
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock your Lega Vault") { success, _ in
             Task { @MainActor in
-                guard let self else { return }
-                if ok {
-                    self.failCount = 0; self.lock = .unlocked; self.reload()
+                if success {
+                    self.onAuthSuccess()
                 } else {
-                    self.failCount += 1
-                    if let err = error { self.lockError = err.localizedDescription }
+                    self.onAuthFailure()
                 }
             }
         }
     }
 
-    func lockNow() { lock = .locked }
+    private func onAuthSuccess() {
+        LegaHaptic.success()
+        failedAttempts = 0
+        isUnlocked = true
+        loadItems()
+    }
 
-    func clearImportError() { importError = nil }
-
-    func importItem(from url: URL) {
-        guard lock == .unlocked else { return }
-        importError = nil
-        let name = url.lastPathComponent
-        let dest = Self.dir.appendingPathComponent(name.isEmpty ? UUID().uuidString : name)
-        do {
-            var uniqueDest = dest
-            var n = 0
-            while FileManager.default.fileExists(atPath: uniqueDest.path) {
-                n += 1
-                uniqueDest = Self.dir.appendingPathComponent(
-                    "\(url.deletingPathExtension().lastPathComponent)-\(n).\(url.pathExtension)"
-                )
+    private func onAuthFailure() {
+        LegaHaptic.warning()
+        failedAttempts += 1
+        if failedAttempts >= 3 {
+            lockoutRemaining = 30
+            lockoutTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    if self.lockoutRemaining > 1 {
+                        self.lockoutRemaining -= 1
+                    } else {
+                        self.lockoutRemaining = 0
+                        self.failedAttempts = 0
+                        timer.invalidate()
+                    }
+                }
             }
-            let data = try Data(contentsOf: url)
-            try data.write(to: uniqueDest, options: .completeFileProtection)
-            reload()
-        } catch {
-            importError = error.localizedDescription
         }
     }
 
-    func delete(_ item: VaultItem) {
-        guard lock == .unlocked else { return }
-        try? FileManager.default.removeItem(at: item.url)
-        reload()
+    func lock() {
+        LegaHaptic.impact(.light)
+        isUnlocked = false
+        items = []
     }
 
-    func share(_ item: VaultItem) -> URL? { lock == .unlocked ? item.url : nil }
+    func loadItems() {
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey]) else { return }
+        items = files.compactMap { url in
+            let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            return VaultItem(
+                id: url.lastPathComponent,
+                url: url,
+                bytes: Int64(values?.fileSize ?? 0),
+                addedDate: values?.contentModificationDate ?? Date()
+            )
+        }.sorted { $0.addedDate > $1.addedDate }
+    }
 
-    private func reload() {
-        guard let files = try? FileManager.default.contentsOfDirectory(
-            at: Self.dir,
-            includingPropertiesForKeys: [.fileSizeKey, .creationDateKey],
-            options: .skipsHiddenFiles
-        ) else { return }
-        items = files.compactMap { url -> VaultItem? in
-            let res = try? url.resourceValues(forKeys: [.fileSizeKey, .creationDateKey])
-            return VaultItem(url: url, bytes: Int64(res?.fileSize ?? 0), date: res?.creationDate)
-        }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    func importPhoto(from itemProvider: NSItemProvider) {
+        isBusy = true
+        itemProvider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] data, error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                defer { self.isBusy = false }
+                guard let data else {
+                    self.importError = error?.localizedDescription ?? "Failed to read image"
+                    return
+                }
+                let filename = UUID().uuidString + ".jpg"
+                let target = self.folder.appendingPathComponent(filename)
+                do {
+                    try data.write(to: target, options: .completeFileProtection)
+                    var resourceValues = URLResourceValues()
+                    resourceValues.isExcludedFromBackup = true
+                    var mutableTarget = target
+                    try? mutableTarget.setResourceValues(resourceValues)
+                    LegaHaptic.success()
+                    self.loadItems()
+                } catch {
+                    self.importError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func delete(item: VaultItem) {
+        LegaHaptic.impact(.medium)
+        try? FileManager.default.removeItem(at: item.url)
+        loadItems()
+    }
+
+    func clearImportError() {
+        importError = nil
     }
 }
-
-// MARK: - Model
 
 struct VaultItem: Identifiable {
-    var id: String { url.lastPathComponent }
+    let id: String
     let url: URL
     let bytes: Int64
-    let date: Date?
+    let addedDate: Date
 }
-
-struct ShareWrapper: Identifiable {
-    var id: String { url.lastPathComponent }
-    let url: URL
-}
-
-// MARK: - Root view
 
 struct VaultView: View {
-    @StateObject private var vault = VaultStore()
-    @State private var showPicker = false
-    @State private var shareItem: URL?
-    @State private var confirmDelete: VaultItem?
-    @Environment(\.scenePhase) private var phase
-
-    var body: some View {
-        VaultNavigationWrapper(vault: vault, showPicker: $showPicker, shareItem: $shareItem, confirmDelete: $confirmDelete)
-            .onChange(of: phase) { _, new in if new == .background { vault.lockNow() } }
-    }
-}
-
-// MARK: - Navigation wrapper (breaks the modifier chain so the type checker can breathe)
-
-private struct VaultNavigationWrapper: View {
-    @ObservedObject var vault: VaultStore
-    @Binding var showPicker: Bool
-    @Binding var shareItem: URL?
-    @Binding var confirmDelete: VaultItem?
+    @StateObject private var store = VaultStore()
+    @State private var pickerPresented = false
 
     var body: some View {
         NavigationStack {
-            LegaScreen { VaultContent(vault: vault, showPicker: $showPicker, confirmDelete: $confirmDelete) }
-                .navigationTitle("Vault")
-                .toolbar { VaultToolbar(vault: vault, showPicker: $showPicker) }
-        }
-        .sheet(isPresented: $showPicker) { VaultPhotoPicker(vault: vault) }
-        .sheet(item: shareBinding) { ShareSheet(url: $0.url) }
-        .alert(vault.lockError ?? "", isPresented: lockErrorPresented) {
-            Button("OK", role: .cancel) {}
-        }
-        .alert(vault.importError ?? "", isPresented: importErrorPresented) {
-            Button("OK", role: .cancel) {}
-        }
-    }
-
-    private var shareBinding: Binding<ShareWrapper?> {
-        Binding(
-            get: { shareItem.map { ShareWrapper(url: $0) } },
-            set: { shareItem = $0?.url }
-        )
-    }
-    private var lockErrorPresented: Binding<Bool> {
-        Binding(get: { vault.lockError != nil }, set: { if !$0 { vault.lockError = nil } })
-    }
-    private var importErrorPresented: Binding<Bool> {
-        Binding(get: { vault.importError != nil }, set: { if !$0 { vault.clearImportError() } })
-    }
-}
-
-// MARK: - Toolbar
-
-private struct VaultToolbar: ToolbarContent {
-    @ObservedObject var vault: VaultStore
-    @Binding var showPicker: Bool
-
-    var body: some ToolbarContent {
-        if vault.lock == .unlocked && !vault.items.isEmpty {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Add", systemImage: "plus") { showPicker = true }.tint(Lega.fg)
+            LegaScreen {
+                if store.isUnlocked {
+                    unlockedContent
+                } else {
+                    lockedContent
+                }
             }
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Lock") { vault.lockNow() }.tint(Lega.fg)
-            }
-        }
-    }
-}
-
-// MARK: - Content switcher
-
-private struct VaultContent: View {
-    @ObservedObject var vault: VaultStore
-    @Binding var showPicker: Bool
-    @Binding var confirmDelete: VaultItem?
-
-    var body: some View {
-        switch vault.lock {
-        case .unavailable:
-            EmptyState(symbol: "lock.slash", title: "Vault not available",
-                       message: "Set a device passcode in Settings to use the vault.")
-        case .locked:
-            VaultLockedView(vault: vault)
-        case .unlocked:
-            if vault.items.isEmpty {
-                EmptyState(symbol: "lock.open", title: "Vault is empty",
-                           message: "Move photos here and they won't appear in your main library.",
-                           actionTitle: "Add photo", action: { showPicker = true })
-            } else {
-                VaultList(vault: vault, confirmDelete: $confirmDelete)
-            }
-        }
-    }
-}
-
-// MARK: - Locked state
-
-private struct VaultLockedView: View {
-    @ObservedObject var vault: VaultStore
-    var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(Lega.fg)
-                .accessibilityHidden(true)
-            Text("Vault is locked")
-                .font(Lega.display(.title2))
-                .foregroundStyle(Lega.fg)
-            Button("Unlock with Face ID / Passcode", action: vault.unlock)
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.horizontal, Lega.gutter)
-        }
-    }
-}
-
-// MARK: - Item list
-
-private struct VaultList: View {
-    @ObservedObject var vault: VaultStore
-    @Binding var confirmDelete: VaultItem?
-    @State private var shareItem: URL?
-
-    var body: some View {
-        List {
-            ForEach(vault.items) { item in
-                VaultRow(item: item, vault: vault, shareItem: $shareItem, confirmDelete: $confirmDelete)
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .alert("Delete from vault?", isPresented: Binding(
-            get: { confirmDelete != nil },
-            set: { if !$0 { confirmDelete = nil } }
-        )) {
-            Button("Delete", role: .destructive) {
-                if let item = confirmDelete { vault.delete(item) }
-                confirmDelete = nil
-            }
-            Button("Cancel", role: .cancel) { confirmDelete = nil }
-        } message: {
-            Text("This photo is not in your main library and cannot be recovered.")
-        }
-        .sheet(item: Binding(
-            get: { shareItem.map { ShareWrapper(url: $0) } },
-            set: { shareItem = $0?.url }
-        )) { ShareSheet(url: $0.url) }
-    }
-}
-
-private struct VaultRow: View {
-    let item: VaultItem
-    @ObservedObject var vault: VaultStore
-    @Binding var shareItem: URL?
-    @Binding var confirmDelete: VaultItem?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            thumb
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.url.lastPathComponent).font(Lega.body()).lineLimit(1)
-                Text(Format.bytes(item.bytes)).font(Lega.label()).foregroundStyle(Lega.fgMuted)
-            }
-            Spacer()
-            Button {
-                shareItem = vault.share(item)
-            } label: {
-                Image(systemName: "square.and.arrow.up").accessibilityLabel(Text("Export"))
-            }
-            .buttonStyle(.plain)
-            .tint(Lega.fg)
-        }
-        .foregroundStyle(Lega.fg)
-        .listRowBackground(Lega.surface)
-        .swipeActions(edge: .trailing) {
-            Button("Delete", role: .destructive) { confirmDelete = item }
-        }
-    }
-
-    private var thumb: some View {
-        Group {
-            if isImage(item.url) {
-                AsyncImage(url: item.url) { phase in
-                    if case .success(let img) = phase {
-                        img.resizable().scaledToFill()
-                    } else {
-                        Lega.surface
+            .navigationTitle("Vault")
+            .toolbar {
+                if store.isUnlocked {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Lock") { store.lock() }
+                            .foregroundStyle(Lega.accent)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            pickerPresented = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .foregroundStyle(Lega.accent)
+                        }
                     }
                 }
-            } else {
-                Image(systemName: "doc.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(Lega.fgMuted)
+            }
+            .sheet(isPresented: $pickerPresented) {
+                VaultPhotoPicker(store: store)
             }
         }
-        .frame(width: 56, height: 56)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func isImage(_ url: URL) -> Bool {
-        ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp"].contains(url.pathExtension.lowercased())
+    private var lockedContent: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(Lega.accent)
+                .padding(.bottom, 8)
+
+            Text("Secure Vault")
+                .font(Lega.display(.title))
+
+            Text("Encrypted locally with device protection. Hidden from the main library.")
+                .font(Lega.body())
+                .foregroundStyle(Lega.fgMuted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+
+            if store.lockoutRemaining > 0 {
+                Text("Too many failed attempts. Try again in \(store.lockoutRemaining)s")
+                    .font(Lega.label().weight(.semibold))
+                    .foregroundStyle(Lega.danger)
+                    .padding()
+            } else {
+                Button("Unlock Vault") {
+                    store.authenticate()
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.horizontal, 40)
+                .padding(.top, 10)
+            }
+        }
+        .foregroundStyle(Lega.fg)
+        .padding(Lega.gutter)
+    }
+
+    private var unlockedContent: some View {
+        Group {
+            if store.items.isEmpty {
+                EmptyState(
+                    symbol: "lock.open",
+                    title: "Vault is empty",
+                    message: "Import photos into the encrypted vault so they remain protected.",
+                    actionTitle: "Add photo",
+                    action: { pickerPresented = true }
+                )
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
+                        ForEach(store.items) { item in
+                            vaultCell(item)
+                        }
+                    }
+                    .padding(Lega.gutter)
+                }
+            }
+        }
+    }
+
+    private func vaultCell(_ item: VaultItem) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            if let uiImage = UIImage(contentsOfFile: item.url.path) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            } else {
+                Lega.surface
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+        }
+        .contextMenu {
+            Button("Delete from Vault", systemImage: "trash", role: .destructive) {
+                store.delete(item: item)
+            }
+        }
     }
 }
-
-// MARK: - Share sheet
-
-struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
-}
-
-// MARK: - Photo picker
 
 struct VaultPhotoPicker: UIViewControllerRepresentable {
-    let vault: VaultStore
-    @Environment(\.dismiss) private var dismiss
+    let store: VaultStore
 
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .photoLibrary
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 10
+        let picker = PHPickerViewController(configuration: config)
         picker.delegate = context.coordinator
         return picker
     }
-    func updateUIViewController(_ vc: UIImagePickerController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(vault: vault, dismiss: dismiss) }
 
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let vault: VaultStore
-        let dismiss: DismissAction
-        init(vault: VaultStore, dismiss: DismissAction) { self.vault = vault; self.dismiss = dismiss }
+    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
 
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let url = info[.imageURL] as? URL { vault.importItem(from: url) }
-            else if let url = info[.mediaURL] as? URL { vault.importItem(from: url) }
-            dismiss()
+    func makeCoordinator() -> Coordinator { Coordinator(store: store) }
+
+    class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let store: VaultStore
+        init(store: VaultStore) { self.store = store }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            picker.dismiss(animated: true)
+            for res in results {
+                store.importPhoto(from: res.itemProvider)
+            }
         }
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { dismiss() }
     }
 }

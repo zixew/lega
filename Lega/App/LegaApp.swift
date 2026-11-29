@@ -4,17 +4,45 @@ import SwiftUI
 struct LegaApp: App {
     @StateObject private var scan = ScanStore()
     @StateObject private var sensitive = SensitiveStore.shared
+    @AppStorage("lega.theme") private var selectedTheme: String = LegaTheme.system.rawValue
+
+    private var activeColorScheme: ColorScheme? {
+        LegaTheme(rawValue: selectedTheme)?.colorScheme
+    }
 
     var body: some Scene {
         WindowGroup {
             RootTabView()
                 .environmentObject(scan)
                 .environmentObject(sensitive)
+                .preferredColorScheme(activeColorScheme)
         }
     }
 }
 
-enum AppTab: Hashable { case home, sweep, organize, tools, vault }
+enum AppTab: Hashable, CaseIterable {
+    case home, sweep, organize, tools, vault
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .sweep: "Sweep"
+        case .organize: "Organize"
+        case .tools: "Tools"
+        case .vault: "Vault"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: "circle.dotted"
+        case .sweep: "wind"
+        case .organize: "square.grid.2x2"
+        case .tools: "wrench.and.screwdriver"
+        case .vault: "lock"
+        }
+    }
+}
 
 struct RootTabView: View {
     @State private var tab = AppTab.home
@@ -37,6 +65,6 @@ struct RootTabView: View {
                 .tabItem { Label("Vault", systemImage: "lock") }
                 .tag(AppTab.vault)
         }
-        .tint(Lega.fg)
+        .tint(Lega.accent)
     }
 }

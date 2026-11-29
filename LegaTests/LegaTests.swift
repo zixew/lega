@@ -186,3 +186,98 @@ final class FormatTests: XCTestCase {
         XCTAssertTrue(result.contains("GB") || result.contains("gb"), result)
     }
 }
+
+final class DarkPhotoDetectorTests: XCTestCase {
+    func testDarkPhotoLuminance() {
+        let width = 32
+        let height = 32
+        var rawData = [UInt8](repeating: 10, count: width * height * 4) // very dark
+        for i in stride(from: 3, to: rawData.count, by: 4) {
+            rawData[i] = 255 // alpha
+        }
+
+        guard let ctx = CGContext(
+            data: &rawData,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ), let cg = ctx.makeImage() else {
+            XCTFail("Failed to make CGImage")
+            return
+        }
+
+        XCTAssertTrue(DarkPhotoDetector.isDark(cg))
+    }
+
+    func testBrightPhotoLuminance() {
+        let width = 32
+        let height = 32
+        var rawData = [UInt8](repeating: 220, count: width * height * 4) // bright
+        for i in stride(from: 3, to: rawData.count, by: 4) {
+            rawData[i] = 255
+        }
+
+        guard let ctx = CGContext(
+            data: &rawData,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ), let cg = ctx.makeImage() else {
+            XCTFail("Failed to make CGImage")
+            return
+        }
+
+        XCTAssertFalse(DarkPhotoDetector.isDark(cg))
+    }
+}
+
+final class ScanHistoryStoreTests: XCTestCase {
+    @MainActor
+    func testScanHistoryCapacity() {
+        let store = ScanHistoryStore.shared
+        store.clear()
+        
+        for i in 1...10 {
+            var result = ScanResult()
+            result.cleanup[.blurry] = [MediaItem(id: "id_\(i)", bytes: Int64(i * 1000), date: Date(), isFavorite: false)]
+            store.record(result)
+        }
+        
+        XCTAssertEqual(store.records.count, 7, "Should not keep more than 7 records")
+        XCTAssertEqual(store.sparklinePoints().count, 7)
+    }
+
+    @MainActor
+    func testScanHistoryEmptyReclaimable() {
+        let store = ScanHistoryStore.shared
+        store.clear()
+        
+        let result = ScanResult.empty
+        store.record(result)
+        
+        XCTAssertEqual(store.records.count, 1)
+        XCTAssertEqual(store.records.first?.reclaimableBytes, 0)
+    }
+}
+
+final class StorageAndFormatTests: XCTestCase {
+    func testByteFormatting() {
+        XCTAssertEqual(Format.bytes(1024), "1 KB")
+        XCTAssertEqual(Format.bytes(1024 * 1024), "1 MB")
+        XCTAssertEqual(Format.bytes(1024 * 1024 * 1024), "1 GB")
+    }
+
+    func testStorageSnapshotCalculations() {
+        let snap = StorageSnapshot(total: 1000, available: 400)
+        XCTAssertEqual(snap.used, 600)
+        
+        let snapZero = StorageSnapshot(total: 0, available: 0)
+        XCTAssertEqual(snapZero.used, 0)
+    }
+}

@@ -28,7 +28,11 @@ struct ToolsView: View {
         } label: {
             Card {
                 HStack(spacing: 14) {
-                    Image(systemName: symbol).font(.title2).frame(width: 32).accessibilityHidden(true)
+                    Image(systemName: symbol)
+                        .font(.title2)
+                        .foregroundStyle(Lega.accent)
+                        .frame(width: 32)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(Lega.body(.headline))
                         Text(hint).font(Lega.label()).foregroundStyle(Lega.fgMuted)

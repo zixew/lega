@@ -16,12 +16,16 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Lega.body(.headline))
-            .foregroundStyle(Lega.onLime)
+            .foregroundStyle(Lega.onAccent)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Lega.lime, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
-            .overlay(RoundedRectangle(cornerRadius: Lega.radiusSmall).stroke(Lega.fg.opacity(0.9), lineWidth: 1.5))
-            .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .background(Lega.accent, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                    .stroke(Lega.fg.opacity(0.15), lineWidth: 1)
+            )
+            .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
@@ -32,19 +36,33 @@ struct QuietButtonStyle: ButtonStyle {
             .font(Lega.body(.headline))
             .foregroundStyle(Lega.fg)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .overlay(RoundedRectangle(cornerRadius: Lega.radiusSmall).stroke(Lega.line, lineWidth: 1.5))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                    .stroke(Lega.line, lineWidth: 1.5)
+            )
+            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 struct Card<Content: View>: View {
+    var elevated: Bool = false
     @ViewBuilder var content: Content
     var body: some View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radius))
-            .overlay(RoundedRectangle(cornerRadius: Lega.radius).stroke(Lega.line, lineWidth: 1))
+            .background(
+                elevated ? Lega.surface2 : Lega.surface,
+                in: RoundedRectangle(cornerRadius: Lega.radius)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radius)
+                    .stroke(Lega.line, lineWidth: 1)
+            )
+            .shadow(color: elevated ? Color.black.opacity(0.08) : Color.clear, radius: 8, x: 0, y: 4)
     }
 }
 
@@ -56,17 +74,22 @@ struct EmptyState: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 40))
-                .foregroundStyle(Lega.fg)
+                .font(.system(size: 46))
+                .foregroundStyle(Lega.accent)
                 .accessibilityHidden(true)
-            Text(title).font(Lega.display(.title2)).multilineTextAlignment(.center)
-            Text(message).font(Lega.body()).foregroundStyle(Lega.fgMuted).multilineTextAlignment(.center)
+            Text(title)
+                .font(Lega.display(.title2))
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(Lega.body())
+                .foregroundStyle(Lega.fgMuted)
+                .multilineTextAlignment(.center)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
                     .buttonStyle(PrimaryButtonStyle())
-                    .padding(.top, 8)
+                    .padding(.top, 10)
             }
         }
         .foregroundStyle(Lega.fg)
@@ -98,14 +121,21 @@ struct PermissionState: View {
 struct Banner: View {
     let text: LocalizedStringKey
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "info.circle").accessibilityHidden(true)
-            Text(text).font(Lega.label())
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(Lega.accent)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(Lega.label())
         }
         .foregroundStyle(Lega.fg)
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Lega.lime.opacity(0.35), in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+        .background(Lega.accentSubtle, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+        .overlay(
+            RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                .stroke(Lega.accent.opacity(0.25), lineWidth: 1)
+        )
     }
 }
 
@@ -113,8 +143,108 @@ struct ProgressLine: View {
     let value: Double
     var body: some View {
         ProgressView(value: min(max(value, 0), 1))
-            .tint(Lega.fg)
+            .tint(Lega.accent)
             .accessibilityValue(Text("\(Int(value * 100)) percent"))
+    }
+}
+
+struct InsightCard: View {
+    let icon: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    let actionTitle: LocalizedStringKey
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(Lega.accent)
+                    .frame(width: 36)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(Lega.body(.headline))
+                        .foregroundStyle(Lega.fg)
+                    Text(subtitle)
+                        .font(Lega.label())
+                        .foregroundStyle(Lega.fgMuted)
+                }
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Text(actionTitle)
+                        .font(Lega.label().weight(.semibold))
+                        .foregroundStyle(Lega.accent)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Lega.accent)
+                }
+            }
+            .padding(16)
+            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radius))
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radius)
+                    .stroke(Lega.accent.opacity(0.3), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SparklineView: View {
+    let points: [Int64]
+    
+    var body: some View {
+        if points.count >= 2 {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Riwayat Pembersihan")
+                        .font(Lega.label().weight(.medium))
+                        .foregroundStyle(Lega.fgMuted)
+                    Spacer()
+                    if let first = points.first, let last = points.last {
+                        let diff = last - first
+                        Text(diff <= 0 ? "Membaik" : "Meningkat")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(diff <= 0 ? Lega.success : Lega.warning)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background((diff <= 0 ? Lega.success : Lega.warning).opacity(0.15), in: Capsule())
+                    }
+                }
+                
+                GeometryReader { geo in
+                    let maxVal = Double(max(points.max() ?? 1, 1))
+                    let minVal = Double(max(points.min() ?? 0, 0))
+                    let range = max(maxVal - minVal, 1.0)
+                    
+                    Path { path in
+                        for (i, p) in points.enumerated() {
+                            let x = (geo.size.width / CGFloat(points.count - 1)) * CGFloat(i)
+                            let normalizedY = CGFloat((Double(p) - minVal) / range)
+                            let y = geo.size.height - (normalizedY * (geo.size.height - 8)) - 4
+                            if i == 0 {
+                                path.move(to: CGPoint(x: x, y: y))
+                            } else {
+                                path.addLine(to: CGPoint(x: x, y: y))
+                            }
+                        }
+                    }
+                    .stroke(Lega.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                }
+                .frame(height: 36)
+            }
+            .padding(14)
+            .background(Lega.surface, in: RoundedRectangle(cornerRadius: Lega.radiusSmall))
+            .overlay(
+                RoundedRectangle(cornerRadius: Lega.radiusSmall)
+                    .stroke(Lega.line, lineWidth: 1)
+            )
+        }
     }
 }
 
@@ -139,7 +269,7 @@ struct AssetThumb: View {
         .frame(minWidth: 0, maxWidth: .infinity)
         .aspectRatio(1, contentMode: .fit)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .task(id: id) {
             let loaded = await ThumbLoader.load(id: id, side: side)
             image = loaded
@@ -149,7 +279,14 @@ struct AssetThumb: View {
 }
 
 enum ThumbLoader {
+    private static let cache = NSCache<NSString, UIImage>()
+    
     static func load(id: String, side: CGFloat) async -> UIImage? {
+        let key = "\(id)_\(Int(side))" as NSString
+        if let cached = cache.object(forKey: key) {
+            return cached
+        }
+
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
         guard let asset = assets.firstObject else { return nil }
         let options = PHImageRequestOptions()
@@ -160,6 +297,9 @@ enum ThumbLoader {
         let size = CGSize(width: side * scale, height: side * scale)
         return await withCheckedContinuation { continuation in
             PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: options) { image, _ in
+                if let image {
+                    cache.setObject(image, forKey: key)
+                }
                 continuation.resume(returning: image)
             }
         }

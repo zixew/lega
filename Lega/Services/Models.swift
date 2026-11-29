@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum CleanCategory: String, CaseIterable, Identifiable {
-    case blurry, screenshots, recordings, similar, largeVideos
+    case blurry, screenshots, recordings, similar, largeVideos, darkPhotos, nightShots
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
@@ -12,6 +12,8 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .recordings: "Screen recordings"
         case .similar: "Duplicates and similar"
         case .largeVideos: "Large videos"
+        case .darkPhotos: "Dark photos"
+        case .nightShots: "Night shots"
         }
     }
     var hint: LocalizedStringKey {
@@ -21,6 +23,8 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .recordings: "Videos of your screen"
         case .similar: "Keeps the best shot in each set"
         case .largeVideos: "100 MB and larger"
+        case .darkPhotos: "Underexposed and very dark"
+        case .nightShots: "Night mode captures for review"
         }
     }
     var symbol: String {
@@ -30,13 +34,15 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .recordings: "record.circle"
         case .similar: "square.on.square"
         case .largeVideos: "film"
+        case .darkPhotos: "moon.fill"
+        case .nightShots: "moon.stars"
         }
     }
-    /// Categories that are safe to preselect. Videos need a human look first.
+    /// Categories that are safe to preselect. Videos and night shots need a human look first.
     var preselect: Bool {
         switch self {
-        case .blurry, .screenshots, .similar: true
-        case .recordings, .largeVideos: false
+        case .blurry, .screenshots, .similar, .darkPhotos: true
+        case .recordings, .largeVideos, .nightShots: false
         }
     }
 }
@@ -98,14 +104,32 @@ struct ScanResult {
 final class SensitiveStore: ObservableObject {
     static let shared = SensitiveStore()
     private let key = "lega.sensitive.ids"
-    @Published private(set) var ids: Set<String>
 
-    private init() {
-        ids = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    @Published private(set) var ids: Set<String> = []
+
+    init() {
+        if let stored = UserDefaults.standard.stringArray(forKey: key) {
+            ids = Set(stored)
+        }
+    }
+
+    func contains(_ id: String) -> Bool { ids.contains(id) }
+
+    func add(_ id: String) {
+        ids.insert(id)
+        UserDefaults.standard.set(Array(ids), forKey: key)
+    }
+
+    func remove(_ id: String) {
+        ids.remove(id)
+        UserDefaults.standard.set(Array(ids), forKey: key)
     }
 
     func toggle(_ id: String) {
-        if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
-        UserDefaults.standard.set(Array(ids), forKey: key)
+        if ids.contains(id) {
+            remove(id)
+        } else {
+            add(id)
+        }
     }
 }

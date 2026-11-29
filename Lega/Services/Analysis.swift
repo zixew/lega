@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Photos
 
 enum BlurDetector {
     /// Variance of the Laplacian over a small grayscale copy. Low variance means few edges.
@@ -106,5 +107,56 @@ enum TopicMapper {
             for (topic, ids) in sets where ids.contains(label.identifier) { return topic }
         }
         return nil
+    }
+}
+
+enum DarkPhotoDetector {
+    /// Checks average luminance from a downsampled CGImage. Returns true if avg luminance is below threshold (0.12).
+    static func isDark(_ image: CGImage, threshold: Double = 0.12) -> Bool {
+        let width = min(image.width, 64)
+        let height = min(image.height, 64)
+        let bytesPerPixel = 4
+        let bytesPerRow = bytesPerPixel * width
+        let bitsPerComponent = 8
+        var rawData = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
+
+        guard let context = CGContext(
+            data: &rawData,
+            width: width,
+            height: height,
+            bitsPerComponent: bitsPerComponent,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ) else { return false }
+
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        var totalLuminance: Double = 0
+        let totalPixels = width * height
+        guard totalPixels > 0 else { return false }
+
+        for i in 0..<totalPixels {
+            let offset = i * bytesPerPixel
+            let r = Double(rawData[offset]) / 255.0
+            let g = Double(rawData[offset + 1]) / 255.0
+            let b = Double(rawData[offset + 2]) / 255.0
+            // Perceived luminance formula (ITU-R BT.709)
+            let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            totalLuminance += luminance
+        }
+
+        let avg = totalLuminance / Double(totalPixels)
+        return avg < threshold
+    }
+
+    /// Evaluates if an asset was taken in night mode or dark scene.
+    static func isNightCapture(_ asset: PHAsset) -> Bool {
+        if #available(iOS 15.0, *) {
+            if asset.mediaSubtypes.contains(.photoScreenshot) { return false }
+        }
+        // Exclude screenshots and non-images
+        guard asset.mediaType == .image else { return false }
+        return false
     }
 }

@@ -1,180 +1,877 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Home" : {
+    "%@ of %@ used. %@" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Beranda" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ used. %3$@"
+          }
+        }
       }
     },
-    "Sweep" : {
+    "%@ used of %@" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sapu" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ used of %2$@"
+          }
+        }
       }
     },
-    "Organize" : {
+    "%@ used, %@ free of %@" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tata" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ used, %2$@ free of %3$@"
+          }
+        }
       }
     },
-    "Tools" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Alat" } }
-      }
+    "%lld" : {
+
     },
-    "Vault" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Brankas" } }
-      }
+    "%lld empty contacts" : {
+
     },
-    "Scan photo library" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pindai perpustakaan foto" } }
-      }
+    "%lld events could not be deleted." : {
+
     },
-    "Review and clean" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tinjau dan bersihkan" } }
-      }
+    "%lld events older than a year" : {
+
     },
-    "Scan again" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pindai ulang" } }
-      }
+    "%lld finished reminders older than a year" : {
+
     },
-    "Cancel" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Batal" } }
-      }
+    "%lld percent" : {
+
     },
-    "Nothing to sweep" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada yang perlu disapu" } }
-      }
+    "%lld photos" : {
+
     },
-    "No blurry photos, screenshots or duplicates found." : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada foto buram, tangkapan layar, atau duplikat ditemukan." } }
-      }
+    "%lld reminders could not be deleted." : {
+
     },
-    "Scan first" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Pindai dulu" } }
-      }
+    "%lld repeating events are kept." : {
+
     },
-    "Lega looks for blurry shots, screenshots, duplicates and big videos." : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Lega mencari foto buram, tangkapan layar, duplikat, dan video besar." } }
-      }
+    "100 MB and larger" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add photo" : {
+
+    },
+    "Battery" : {
+
     },
     "Blurry photos" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Foto buram" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto buram"
+          }
+        }
       }
     },
-    "Screenshots" : {
+    "Calendar access is off" : {
+
+    },
+    "Calendar and reminders" : {
+
+    },
+    "Cancel" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tangkapan layar" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batal"
+          }
+        }
       }
     },
-    "Screen recordings" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Rekaman layar" } }
-      }
+    "Cellular" : {
+
     },
-    "Duplicates and similar" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Duplikat dan mirip" } }
-      }
+    "Compress" : {
+
     },
-    "Large videos" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Video besar" } }
-      }
+    "Compress videos" : {
+
     },
-    "Photos access is off" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Akses foto dimatikan" } }
-      }
+    "Compression failed. The original is untouched." : {
+
     },
-    "Open Settings" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka Pengaturan" } }
-      }
+    "Compression would not make this video smaller, so it was left untouched." : {
+
+    },
+    "Connection" : {
+
+    },
+    "Contacts" : {
+
     },
     "Contacts access is off" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Akses kontak dimatikan" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akses kontak dimatikan"
+          }
+        }
       }
+    },
+    "Contacts access is off." : {
+
     },
     "Contacts are tidy" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kontak sudah rapi" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontak sudah rapi"
+          }
+        }
       }
     },
-    "Device health" : {
+    "Convert" : {
+
+    },
+    "Convert Live Photos?" : {
+
+    },
+    "Convert to still photos" : {
+
+    },
+    "Converted %lld, failed %lld. About %@ freed after you empty Recently Deleted." : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Kondisi perangkat" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converted %1$lld, failed %2$lld. About %3$@ freed after you empty Recently Deleted."
+          }
+        }
       }
     },
-    "Network" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jaringan" } }
-      }
+    "could be freed from %lld Live Photos" : {
+
     },
-    "Vault is locked" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Brankas terkunci" } }
-      }
+    "Could not delete: %@" : {
+
     },
-    "Vault is empty" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Brankas kosong" } }
-      }
+    "Could not delete. Some contacts may belong to a read-only account." : {
+
     },
-    "Unlock with Face ID / Passcode" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Buka dengan Face ID / Kode sandi" } }
-      }
+    "Could not merge. These contacts may belong to a read-only account." : {
+
     },
     "Delete" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Hapus" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus"
+          }
+        }
       }
     },
-    "Nothing changed." : {
+    "Delete %lld items, %@" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada yang berubah." } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete %1$lld items, %2$@"
+          }
+        }
       }
     },
-    "Run speed test" : {
+    "Delete empty contacts" : {
+
+    },
+    "Delete empty contacts?" : {
+
+    },
+    "Delete finished reminders" : {
+
+    },
+    "Delete finished reminders?" : {
+
+    },
+    "Delete from vault?" : {
+
+    },
+    "Delete old events" : {
+
+    },
+    "Delete old events?" : {
+
+    },
+    "Delete selected items?" : {
+
+    },
+    "Deleted %lld items. iOS keeps them in Recently Deleted for 30 days, so %@ is freed once you empty that album." : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Jalankan uji kecepatan" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleted %1$lld items. iOS keeps them in Recently Deleted for 30 days, so %2$@ is freed once you empty that album."
+          }
+        }
       }
+    },
+    "Detected" : {
+
+    },
+    "Device health" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kondisi perangkat"
+          }
+        }
+      }
+    },
+    "Documents" : {
+
+    },
+    "Done in batches of 25. iOS asks you to confirm each batch. The motion part is lost for good." : {
+
+    },
+    "Download speed" : {
+
+    },
+    "Duplicates and similar" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplikat dan mirip"
+          }
+        }
+      }
+    },
+    "Each Live Photo becomes a still photo with the same date and place. The motion is removed." : {
+
+    },
+    "Ethernet" : {
+
+    },
+    "Export" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Food" : {
+
+    },
+    "free now" : {
+
+    },
+    "Home" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beranda"
+          }
+        }
+      }
+    },
+    "Hot" : {
+
+    },
+    "iOS" : {
+
+    },
+    "iOS will ask you to confirm. Items go to Recently Deleted." : {
+
+    },
+    "Keep" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simpan"
+          }
+        }
+      }
+    },
+    "Keeps the best shot in each set" : {
+
+    },
+    "Kept" : {
+
+    },
+    "Large videos" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video besar"
+          }
+        }
+      }
+    },
+    "Lega" : {
+
+    },
+    "Lega can only see the photos you shared. Allow all photos in Settings for a full scan." : {
+
+    },
+    "Lega cannot clear other apps' caches or memory. iOS does not allow it." : {
+
+    },
+    "Lega looks for blurry shots, screenshots, duplicates and big videos." : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lega mencari foto buram, tangkapan layar, duplikat, dan video besar."
+          }
+        }
+      }
+    },
+    "Lega needs to read your photo library to find clutter. Nothing leaves your phone." : {
+
+    },
+    "Lega sorts photos into people, pets, food, travel and documents." : {
+
+    },
+    "Live Photos" : {
+
+    },
+    "Lock" : {
+
+    },
+    "Low Data Mode" : {
+
+    },
+    "Low Power Mode" : {
+
+    },
+    "Mark as sensitive" : {
+
+    },
+    "Memory" : {
+
+    },
+    "Merge" : {
+
+    },
+    "Merge duplicates, remove empty ones" : {
+
+    },
+    "Merge into one" : {
+
+    },
+    "Merge these contacts?" : {
+
+    },
+    "Metered network" : {
+
+    },
+    "Model" : {
+
+    },
+    "Move photos here and they won't appear in your main library." : {
+
+    },
+    "Network" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jaringan"
+          }
+        }
+      }
+    },
+    "No" : {
+
+    },
+    "No big videos" : {
+
+    },
+    "No blurry photos, screenshots or duplicates found." : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada foto buram, tangkapan layar, atau duplikat ditemukan."
+          }
+        }
+      }
+    },
+    "No connection. Connect to Wi-Fi or cellular and try again." : {
+
+    },
+    "No duplicates or empty contacts found." : {
+
+    },
+    "No events or finished reminders older than a year." : {
+
+    },
+    "No Live Photos" : {
+
+    },
+    "No name, number or email." : {
+
+    },
+    "No photos matched this group." : {
+
+    },
+    "No sensitive photos" : {
+
     },
     "Normal" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Normal" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
       }
     },
     "Not available" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak tersedia" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak tersedia"
+          }
+        }
       }
     },
-    "Sensitive" : {
+    "Not detected" : {
+
+    },
+    "Not enough free space to compress this video." : {
+
+    },
+    "Not selected" : {
+
+    },
+    "Not tested" : {
+
+    },
+    "Nothing changed." : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Sensitif" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada yang berubah."
+          }
+        }
       }
     },
-    "Keep" : {
-      "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Simpan" } }
-      }
+    "Nothing changed. The original video is still in your library." : {
+
     },
     "Nothing here" : {
       "localizations" : {
-        "id" : { "stringUnit" : { "state" : "translated", "value" : "Tidak ada di sini" } }
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada di sini"
+          }
+        }
       }
+    },
+    "Nothing old to remove" : {
+
+    },
+    "Nothing to sweep" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada yang perlu disapu"
+          }
+        }
+      }
+    },
+    "Nothing to sweep right now." : {
+
+    },
+    "Off" : {
+
+    },
+    "Offline" : {
+
+    },
+    "OK" : {
+
+    },
+    "Old captures you no longer need" : {
+
+    },
+    "On" : {
+
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka Pengaturan"
+          }
+        }
+      }
+    },
+    "Organize" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tata"
+          }
+        }
+      }
+    },
+    "Other" : {
+
+    },
+    "Out of focus or shaken" : {
+
+    },
+    "Outdoors and travel" : {
+
+    },
+    "People" : {
+
+    },
+    "Pets" : {
+
+    },
+    "Photo" : {
+
+    },
+    "Photo, %@" : {
+
+    },
+    "Photos" : {
+
+    },
+    "Photos access is off" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akses foto dimatikan"
+          }
+        }
+      }
+    },
+    "Photos access is off." : {
+
+    },
+    "Press and hold a photo to remove the mark. It takes effect on the next scan." : {
+
+    },
+    "Press and hold a photo, then choose Mark as sensitive. Lega will skip it." : {
+
+    },
+    "Proxy" : {
+
+    },
+    "ready to free" : {
+
+    },
+    "Remove mark" : {
+
+    },
+    "Remove old events and finished reminders" : {
+
+    },
+    "Response time --" : {
+
+    },
+    "Response time %lld ms" : {
+
+    },
+    "Review and clean" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinjau dan bersihkan"
+          }
+        }
+      }
+    },
+    "Run speed test" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jalankan uji kecepatan"
+          }
+        }
+      }
+    },
+    "Saved %@. iOS keeps the original in Recently Deleted for 30 days." : {
+
+    },
+    "Scan again" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindai ulang"
+          }
+        }
+      }
+    },
+    "Scan first" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindai dulu"
+          }
+        }
+      }
+    },
+    "Scan photo library" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindai perpustakaan foto"
+          }
+        }
+      }
+    },
+    "Scanned the %lld newest photos for blur and duplicates." : {
+
+    },
+    "Scanning" : {
+
+    },
+    "Scanning your library" : {
+
+    },
+    "Screen recordings" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekaman layar"
+          }
+        }
+      }
+    },
+    "Screenshots" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tangkapan layar"
+          }
+        }
+      }
+    },
+    "Secure web access (HTTPS)" : {
+
+    },
+    "Select all" : {
+
+    },
+    "Select none" : {
+
+    },
+    "Selected" : {
+
+    },
+    "Sensitive" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensitif"
+          }
+        }
+      }
+    },
+    "Set a device passcode in Settings to use the vault." : {
+
+    },
+    "Shrink big videos, keep the memory" : {
+
+    },
+    "Skipped by every scan" : {
+
+    },
+    "Slightly warm" : {
+
+    },
+    "Speed test and connection checks" : {
+
+    },
+    "Storage" : {
+
+    },
+    "Storage, battery and system" : {
+
+    },
+    "Sweep" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sapu"
+          }
+        }
+      }
+    },
+    "Temperature" : {
+
+    },
+    "The first contact keeps all numbers and emails. The others are deleted." : {
+
+    },
+    "The test could not finish. Check your connection." : {
+
+    },
+    "The test timed out. The connection is too slow or blocked." : {
+
+    },
+    "These checks describe your own connection. iOS does not let apps inspect other Wi-Fi networks, so Lega makes no safety promise." : {
+
+    },
+    "This cannot be undone." : {
+
+    },
+    "This includes %lld favorites. iOS will ask you to confirm." : {
+
+    },
+    "This photo is not in your main library and cannot be recovered." : {
+
+    },
+    "This video is stored in iCloud. Download it in Photos first." : {
+
+    },
+    "Too many failed attempts. Try again in 30 seconds." : {
+
+    },
+    "Tools" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alat"
+          }
+        }
+      }
+    },
+    "Try again" : {
+
+    },
+    "Turn on calendar and reminders access in Settings." : {
+
+    },
+    "Turn on contacts access in Settings to find duplicates." : {
+
+    },
+    "Turn on photo access in Settings so Lega can organize." : {
+
+    },
+    "Turn on photo access in Settings so Lega can scan." : {
+
+    },
+    "Turn on photo access in Settings to compress videos." : {
+
+    },
+    "Turn on photo access in Settings to convert Live Photos." : {
+
+    },
+    "Turn them into still photos" : {
+
+    },
+    "Unknown" : {
+
+    },
+    "Unlock with Face ID / Passcode" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka dengan Face ID / Kode sandi"
+          }
+        }
+      }
+    },
+    "Unlock your Lega vault" : {
+
+    },
+    "Vault" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brankas"
+          }
+        }
+      }
+    },
+    "Vault is empty" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brankas kosong"
+          }
+        }
+      }
+    },
+    "Vault is locked" : {
+      "localizations" : {
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brankas terkunci"
+          }
+        }
+      }
+    },
+    "Vault not available" : {
+
+    },
+    "Very hot" : {
+
+    },
+    "Videos" : {
+
+    },
+    "Videos of 20 MB or more show up here." : {
+
+    },
+    "Videos of your screen" : {
+
+    },
+    "VPN" : {
+
+    },
+    "Wi-Fi" : {
+
+    },
+    "Works" : {
+
+    },
+    "Yes" : {
+
+    },
+    "Your library has no Live Photos to convert." : {
+
     }
   },
   "version" : "1.0"
